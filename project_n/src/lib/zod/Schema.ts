@@ -144,7 +144,7 @@ export const profileSchema = z.object({
     .refine((val) => val.toString().length === 10, {
       message: "เบอร์โทรศัพท์ควรเป็นตัวเลข 10 หลัก",
   }),
-  birthdate: z.date()
+  birthdate: z.date("โปรดกรอกวันเกิดให้ถูกต้อง และต้องเป็นวันที่ในอดีต")
     .refine((val) => {
       const date = new Date(val);
       const today = new Date();

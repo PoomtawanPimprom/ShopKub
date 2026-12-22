@@ -16,7 +16,7 @@ export const publicUserSelect = {
 } satisfies Prisma.UserSelect;
 
 type UserBody = Omit<Prisma.UserUncheckedCreateInput, "birthdate"> & {
-  birthdate: string;
+  birthdate?: string | null;
 };
 
 /** Picks the columns users may change on their own profile out of a request body. */
@@ -34,7 +34,8 @@ export function toProfileData({
     username,
     email,
     mobile,
-    birthdate: new Date(birthdate),
+    // Without the check, no birthdate would be saved as 1970-01-01.
+    birthdate: birthdate ? new Date(birthdate) : birthdate,
     profile,
     genderId,
   };
