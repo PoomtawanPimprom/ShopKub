@@ -1,4 +1,3 @@
-import Desription from "../component/Desription";
 import StoreBox from "../component/StoreBox";
 import ProductImage from "../component/ProductImage";
 import SelectToCart from "../component/SelectToCart";

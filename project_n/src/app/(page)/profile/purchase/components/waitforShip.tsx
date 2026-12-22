@@ -6,7 +6,7 @@ import { useSession } from "next-auth/react";
 import  { useEffect, useState } from "react";
 import { ReportShippinpAction } from "../action/waitForShip-action";
 import { useToast } from "@/hooks/use-toast";
-import OrderItemCard_waitforship from "./OrderItemCard_waitforship";
+import OrderItemCard_waitforship, { WaitForShipProduct } from "./OrderItemCard_waitforship";
 
 export default function WaitforShip() {
   const { toast } = useToast();
@@ -61,16 +61,15 @@ export default function WaitforShip() {
 
   type groupByStoreType = {
     name: string;
-    product: any[];
+    product: WaitForShipProduct[];
   };
 
   const groupedByStore = OrderItemsWaitToShip.reduce<groupByStoreType[]>(
     (acc, item) => {
-      const storeId = item.product!.storeID;
       const storeName = item.product!.store!.name;
 
       const productWithTotal = {
-        ...item.product,
+        ...item.product!,
         orderItemId: item.id,
         total: item.quantity * item.product!.price,
         quantity: item.quantity,
@@ -79,33 +78,21 @@ export default function WaitforShip() {
         updatedAt: item.updatedAt,
         orderItemStatusId: item.orderItemStatusId,
       };
-    const existingStore = acc.find((store) => store.name === storeName);
-    
-    if (existingStore) {
-      existingStore.product.push(productWithTotal);
-    } else {
-      acc.push({
-        name: storeName,
-        product: [productWithTotal],
-      });
-    }
-    // const existingStore = acc.find((store: any) => {store.name === storeName});
-    // if (existingStore) {
-    //   existingStore.product!.push(productWithTotal);
-    // } else {
-    //   acc.push({
-    //     name: storeName,
-    //     product: [productWithTotal],
-    //   });
-    // }
+      const existingStore = acc.find((store) => store.name === storeName);
+      if (existingStore) {
+        existingStore.product.push(productWithTotal);
+      } else {
+        acc.push({
+          name: storeName,
+          product: [productWithTotal],
+        });
+      }
 
       return acc;
     },
     []
   );
 
-  console.log(groupedByStore)
-  console.log(OrderItemsWaitToShip)
   return (
     <div className="max-w-7xl mx-auto p-4 hover:shadow-lg  rounded-lg">
       {groupedByStore.map((store, index) => (

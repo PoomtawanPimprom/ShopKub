@@ -16,7 +16,7 @@ export default function ProductInfoCard({ userId, data }: ProductInfoCardprop) {
   const router = useRouter()
   const onSubmitDelete = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const res = await deleteFavoriteByid(data.id)
+    await deleteFavoriteByid(data.id)
     router.refresh();
   }
   return (

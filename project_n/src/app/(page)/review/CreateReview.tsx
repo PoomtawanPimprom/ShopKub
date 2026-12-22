@@ -3,7 +3,6 @@ import Form from "@/app/component/Form";
 import Input from "@/app/component/Input";
 import SubmitButtton from "@/app/component/SubmitButtton";
 
-import { useUser } from "@/app/context/userContext";
 import { productInterface } from "@/app/interface/productInterface";
 import { createReview } from "@/app/service/review/service";
 import {
@@ -11,6 +10,7 @@ import {
   genarateImageName,
   uploadImageToFirebase,
 } from "@/lib/firebase/firebase";
+import { FieldErrors, getFieldErrors } from "@/app/component/formErrors";
 import { reviewSchema, validateWithZod } from "@/lib/zod/Schema";
 import { ImagePlus, NotebookPen, X } from "lucide-react";
 import { useSession } from "next-auth/react";
@@ -39,9 +39,7 @@ export default function CreateReview({ product }: prop) {
   });
 
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<{
-    [key: string]: { message: string };
-  } | null>(null);
+  const [error, setError] = useState<FieldErrors | null>(null);
 
   const [imageError, setImageError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -104,7 +102,7 @@ export default function CreateReview({ product }: prop) {
   //Submit Form
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    let uploadedImages: { index: number; url: string; ref: any }[] = [];
+    let uploadedUrls: string[] = [];
     try {
       setLoading(true);
       setError(null);
@@ -113,29 +111,25 @@ export default function CreateReview({ product }: prop) {
       //validate
       validateWithZod(reviewSchema, formData);
 
-      //prepare image for upload to firebase
-      const imageUrls: { [key: string]: string } = {};
-
       //upload image into firebase
-      uploadedImages = await Promise.all(
-        images.map(async (image, index) => {
-          const reviewName = genarateImageName();
-          const result = await uploadImageToFirebase(
+      uploadedUrls = await Promise.all(
+        images.map(async (image) => {
+          const { downloadURL } = await uploadImageToFirebase(
             image,
-            reviewName,
+            genarateImageName(),
             "review"
           );
-          return { index: index + 1, url: result.downloadURL, ref: result.Ref }; // เก็บ reference สำหรับลบ
+          return downloadURL;
         })
       );
-      uploadedImages.forEach(({ index, url }) => {
-        imageUrls[`image${index}`] = url;
-      });
 
       //prepare final data for upload to server
       const finalData = {
         comment: formData.comment,
-        images: imageUrls,
+        // { image1: url, image2: url, ... }
+        images: Object.fromEntries(
+          uploadedUrls.map((url, index) => [`image${index + 1}`, url])
+        ),
         userId: userId,
         productId: product.id,
       };
@@ -147,21 +141,13 @@ export default function CreateReview({ product }: prop) {
       setFormData({ comment: "" });
       setImages([]);
       router.refresh();
-    } catch (error: any) {
-      if (uploadedImages.length > 0) {
-        await Promise.all(
-          uploadedImages.map(async ({ ref, url }) => {
-            try {
-              await deleteUploadedImage("review", url); // Use the provided function to delete
-            } catch (deleteError) {
-              console.error("Error deleting uploaded image:", deleteError);
-            }
-          })
-        );
-      }
-      if (error.fieldErrors) {
-        setError(error.fieldErrors);
-      }
+    } catch (error) {
+      // deleteUploadedImage logs its own failures and never throws
+      await Promise.all(
+        uploadedUrls.map((url) => deleteUploadedImage("review", url))
+      );
+      const fieldErrors = getFieldErrors(error);
+      if (fieldErrors) setError(fieldErrors);
     } finally {
       setLoading(false);
     }

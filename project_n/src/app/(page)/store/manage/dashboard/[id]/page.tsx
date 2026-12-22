@@ -28,17 +28,29 @@ import StoreSideBar from "../../StoreSideBar";
 import { useSession } from "next-auth/react";
 
 const options: Intl.DateTimeFormatOptions = {
-  weekday: "long", // "long" ถูกต้อง
-  year: "numeric", // "numeric" ถูกต้อง
-  month: "long", // "long" ถูกต้อง
-  day: "numeric", // "numeric" ถูกต้อง
+  weekday: "long",
+  year: "numeric",
+  month: "long",
+  day: "numeric",
 };
+
+interface DashboardData {
+  totalRevenue: number;
+  totalOrders: number;
+  bestSellingProductsWithNames: { name: string; _sum: { quantity: number } }[];
+  lowStockProducts: {
+    id: number;
+    quantity: number;
+    product: { name: string };
+  }[];
+  salesData: { createdAt: string; _sum: { total: number } }[];
+}
 
 export default function Dashboard(props: { params: Promise<{ id: number }> }) {
   const {data:session} = useSession()
   const params = use(props.params);
   const storeID = params.id;
-  const [data, setData] = useState({
+  const [data, setData] = useState<DashboardData>({
     totalRevenue: 0,
     totalOrders: 0,
     bestSellingProductsWithNames: [],
@@ -63,7 +75,7 @@ export default function Dashboard(props: { params: Promise<{ id: number }> }) {
     fetchdata();
   }, []);
 
-  const chartData = data.salesData.map((item: any) => ({
+  const chartData = data.salesData.map((item) => ({
     date: new Date(item.createdAt).toLocaleDateString("th-TH", options),
     revenue: item._sum.total,
   }));
@@ -129,7 +141,7 @@ export default function Dashboard(props: { params: Promise<{ id: number }> }) {
               </CardHeader>
               <CardContent>
                 <ul className="space-y-2">
-                  {data.bestSellingProductsWithNames.map((item: any, index) => (
+                  {data.bestSellingProductsWithNames.map((item, index) => (
                     <li key={index} className="flex items-center text-sm">
                       <span className="w-6 h-6 flex items-center font-semibold justify-center bg-green-100 text-green-600 rounded-full mr-2 text-xs">
                         {index + 1}
@@ -153,7 +165,7 @@ export default function Dashboard(props: { params: Promise<{ id: number }> }) {
               </CardHeader>
               <CardContent>
                 <ul className="space-y-2">
-                  {data.lowStockProducts.map((item: any) => (
+                  {data.lowStockProducts.map((item) => (
                     <li
                       key={item.id}
                       className="flex items-center text-sm bg-red-50 rounded-lg p-2"
@@ -198,7 +210,7 @@ export default function Dashboard(props: { params: Promise<{ id: number }> }) {
                       borderRadius: "8px",
                       padding: "12px",
                     }}
-                    formatter={(value: any) => [
+                    formatter={(value) => [
                       `฿${value.toLocaleString()}`,
                       "ยอดขาย",
                     ]}

@@ -4,7 +4,6 @@ import { favoriteInterface } from "@/app/interface/favoriteInterface";
 import { createFavorite, deleteFavoriteByid, getFavoriteByProductIdAndUserId } from "@/app/service/favorite/service";
 import { useToast } from "@/hooks/use-toast";
 import { useSession } from "next-auth/react";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { FaHeart, FaRegHeart } from "react-icons/fa";
 
@@ -17,7 +16,6 @@ export default function LikeButtonProductPage(prop: propInterface) {
   const [isFavorite, setIsFavorite] = useState<boolean | null>(null);
   const [favoriteData, setFavoriteData] = useState<favoriteInterface | null>(null);
   const {toast} = useToast()
-  const router = useRouter()
   const {data:session} = useSession()
   const fetchData = async () => {
     if(!session){

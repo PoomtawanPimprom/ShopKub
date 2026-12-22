@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useState } from "react";
 
 interface prop {
-  product: productInterface| any;
+  product: productInterface;
 }
 
 export default function ProductImage({ product }: prop) {
@@ -13,7 +13,7 @@ export default function ProductImage({ product }: prop) {
 
   if (!product) return null;
 
-  const imageArray = Object.values(product.image).filter(
+  const imageArray = Object.values(product.image!).filter(
     (img): img is string => typeof img === "string" && img.length > 0
   );
 

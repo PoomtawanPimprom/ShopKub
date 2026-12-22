@@ -29,7 +29,7 @@ const sendEmail = async (
   });
 };
 
-export async function ReportShippinpAction(_: any, formdata: FormData) {
+export async function ReportShippinpAction(_: unknown, formdata: FormData) {
   try {
     const orderItemId = Number(formdata.get("orderItemId"));
     if (isNaN(orderItemId)) return { message: "ไม่พบข้อมูลสินค้า" };

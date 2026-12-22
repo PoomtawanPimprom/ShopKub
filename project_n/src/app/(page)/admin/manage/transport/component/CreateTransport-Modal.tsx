@@ -4,6 +4,7 @@ import Input from "@/app/component/Input";
 import Modal from "@/app/component/modal";
 import SubmitButtton from "@/app/component/SubmitButtton";
 import { createTransport } from "@/app/service/admin/transport/service";
+import { FieldErrors, getFieldErrors } from "@/app/component/formErrors";
 import { transportSchema, validateWithZod } from "@/lib/zod/Schema";
 import { useRouter } from "next/navigation";
 import React, { useState } from "react";
@@ -17,9 +18,7 @@ interface prop {
 export default function CreateTransportModal({ open, onClose }: prop) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<{
-    [key: string]: { message: string };
-  } | null>(null);
+  const [error, setError] = useState<FieldErrors | null>(null);
   const [formdata, setFormData] = useState({
     providerName: "",
     transportPrice: "",
@@ -33,10 +32,9 @@ export default function CreateTransportModal({ open, onClose }: prop) {
       validateWithZod(transportSchema, formdata);
       await createTransport(formdata);
       router.refresh();
-    } catch (error: any) {
-      if (error.fieldErrors) {
-        setError(error.fieldErrors); // ตั้งค่าข้อผิดพลาดโดยตรง
-      }
+    } catch (error) {
+      const fieldErrors = getFieldErrors(error);
+      if (fieldErrors) setError(fieldErrors);
     } finally {
       setLoading(false);
     }

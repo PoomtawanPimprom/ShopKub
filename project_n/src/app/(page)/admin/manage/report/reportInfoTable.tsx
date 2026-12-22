@@ -30,9 +30,6 @@ const ReportInfoTable = () => {
   //pagination
   const [currentPage, setCurrentPage] = useState(1);
   const recordsPrePage = 10;
-  const lastindex = currentPage * recordsPrePage;
-  const firstIndex = lastindex - recordsPrePage;
-  const records = reports.slice(firstIndex, lastindex);
   const totalpage = Math.ceil(reports.length / recordsPrePage);
   const numbers = Array.from({ length: totalpage }, (_, i) => i + 1);
 
