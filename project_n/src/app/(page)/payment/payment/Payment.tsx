@@ -11,20 +11,16 @@ import {
   genarateImageName,
   uploadImageToFirebase,
 } from "@/lib/firebase/firebase";
-import { CancelOrder, CreatePayment, UpdatePaymentStatusWhenChecked, verifySlip } from "@/app/service/(payment)/service";
+import { CancelOrder, CreatePayment, UpdatePaymentStatusWhenChecked } from "@/app/service/(payment)/service";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
 
-// บัญชีของร้านที่ต้องเป็นผู้รับเงินในสลิป
-const RECEIVER_ACCOUNT_NAME = "นายภูมิตะวัน พ";
-
 type prop = {
-  userId:number
   orderDetailId: number
   amount: number;
 };
 
-export default function Payment({ orderDetailId,amount,userId }: prop) {
+export default function Payment({ orderDetailId,amount }: prop) {
   const {toast} = useToast()
   const router = useRouter()
   const [image, setImage] = useState<File | null>(null);
@@ -50,40 +46,18 @@ export default function Payment({ orderDetailId,amount,userId }: prop) {
       url = upload.downloadURL;
       const data = {
         orderId: orderDetailId,
-        amount: amount,
         moneySlip:url,
       };
 
       //create payment
       const createPayment = await CreatePayment(data);
 
-      //verify payment
+      //verify slip and mark the order as paid (checked on the server)
       const formData = new FormData();
-      formData.append('file', image); 
-      const result = await verifySlip(formData);
-      const slip = result.data.data;
-      if (
-        slip.receiver.account.name.th !== RECEIVER_ACCOUNT_NAME ||
-        slip.amount.amount !== amount
-      ) {
-        toast({
-          description: "โปรดใส่สลิปให้ถูกต้อง",
-        });
-        throw new Error("โปรดใส่สลิปให้ถูกต้อง")
-      }
-      
-
-      //check payment
-      const dataupdate ={
-        paymentId:createPayment.payment.id,
-        orderDetailId:orderDetailId,
-        userId:userId
-
-      }
-      if (!dataupdate.paymentId || !dataupdate.orderDetailId || !dataupdate.userId) {
-        throw new Error("ข้อมูล payment ไม่ครบถ้วน");
-    }
-      await UpdatePaymentStatusWhenChecked(dataupdate)
+      formData.append('orderDetailId', String(orderDetailId));
+      formData.append('paymentId', String(createPayment.payment.id));
+      formData.append('file', image);
+      await UpdatePaymentStatusWhenChecked(formData)
       toast({
         variant:"success",
         description: "ทำรายการเสร็จสิ้น",

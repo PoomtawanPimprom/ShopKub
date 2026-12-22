@@ -1,6 +1,7 @@
 import prisma from "@/lib/prisma/db";
 import { userInterface } from "@/app/interface/userInterface";
 import dynamic from "next/dynamic";
+import { requireAdminPage } from "../../requireAdminPage";
 
 const AdminSideBar = dynamic(()=> import("../../AdminSideBar"))
 const DataAdminTable = dynamic(()=> import("./adminTable")) 
@@ -8,6 +9,7 @@ const DataAdminTable = dynamic(()=> import("./adminTable"))
 export default async function ManageTransportPage(props: {
   searchParams: Promise<{ search: string | "" }>;
 }) {
+  await requireAdminPage();
   const search = await props.searchParams;
   const alluser = (await prisma.user.findMany({
     where: search.search
@@ -19,7 +21,7 @@ export default async function ManageTransportPage(props: {
         }
       : {},
     orderBy: { roleId: "desc" },
-    include:{ role:true}
+    select: { id: true, name: true, email: true, role: true },
   })) as userInterface[];
   const role = await prisma.role.findMany()
   return (

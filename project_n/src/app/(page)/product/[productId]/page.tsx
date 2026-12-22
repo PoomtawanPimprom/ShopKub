@@ -22,7 +22,7 @@ const ProductByIdPage = async (props: { params: Promise<{ productId: number }> }
 
   const reviews = (await prisma.review.findMany({
     where:{productId:productId},
-    include:{ user:true}
+    include:{ user: { select: { name: true, profile: true } } }
   }))as reivewInterface[]
 
   const otherProduct = (await prisma.product.findMany({

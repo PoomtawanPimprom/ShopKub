@@ -9,6 +9,9 @@ export async function getPromotionEnadleAll() {
 
 export async function getPromotionAll() {
   const res = await fetchJson("GET", API_URL);
+  if (!res.ok) {
+    throw new Error("Failed to fetch discounts");
+  }
   return res.json();
 }
 

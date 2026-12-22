@@ -5,10 +5,12 @@ import { reportInterface } from "@/app/interface/reportInterface";
 import { discountInterface } from "@/app/interface/discountInterface";
 import Link from "next/link";
 import dynamic from "next/dynamic";
+import { requireAdminPage } from "./requireAdminPage";
 
 const AdminSideBar = dynamic(()=> import("./AdminSideBar"))
 
 const AdminDashboard = async () => {
+  await requireAdminPage();
   const reports = (await prisma.report.findMany({
     where: { reportStatusId: 1 },
   })) as reportInterface[]

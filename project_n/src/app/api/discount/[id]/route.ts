@@ -1,19 +1,18 @@
-import { NextRequest, NextResponse } from "next/server";
-import { withErrorHandler, type RouteContext } from "@/lib/api/routeHandler";
+import { NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/api/auth";
+import { withErrorHandler } from "@/lib/api/routeHandler";
 import prisma from "@/lib/prisma/db";
 
-export async function GET(
-  _request: NextRequest,
-  { params }: RouteContext<{ id: string }>
-) {
-  const { id } = await params;
+export const GET = withErrorHandler<{ id: string }>(async (_request, { id }) => {
+  await requireAdmin();
   const discount = await prisma.discount.findUnique({
     where: { id: Number(id) },
   });
   return NextResponse.json(discount);
-}
+});
 
 export const PUT = withErrorHandler<{ id: string }>(async (request, { id }) => {
+  await requireAdmin();
   const { name, code, discountAmount, isActive } = await request.json();
   const discount = await prisma.discount.update({
     where: { id: Number(id) },
@@ -24,6 +23,7 @@ export const PUT = withErrorHandler<{ id: string }>(async (request, { id }) => {
 
 export const DELETE = withErrorHandler<{ id: string }>(
   async (_request, { id }) => {
+    await requireAdmin();
     await prisma.discount.delete({ where: { id: Number(id) } });
     return new NextResponse("Promotion delete successfully", { status: 201 });
   }

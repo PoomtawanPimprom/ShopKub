@@ -1,9 +1,8 @@
-import { NextRequest, NextResponse } from "next/server";
-import { jsonError, type RouteContext } from "@/lib/api/routeHandler";
+import { NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/api/auth";
+import { jsonError, withErrorHandler } from "@/lib/api/routeHandler";
 import { WithdrawalStatusId, WithdrawnState } from "@/lib/constants";
 import prisma from "@/lib/prisma/db";
-
-const approvalFailed = jsonError({ success: false, error: "Approval failed" });
 
 const storeSummary = { store: { select: { id: true, name: true } } } as const;
 
@@ -47,20 +46,13 @@ async function rejectRequest(
 }
 
 // ?status=update approves the request, any other value rejects it
-export async function PUT(
-  request: NextRequest,
-  { params }: RouteContext<{ id: string }>
-) {
-  const requestId = Number((await params).id);
-  const { approvedById, message } = await request.json();
+export const PUT = withErrorHandler<{ id: string }>(async (request, { id }) => {
+  const admin = await requireAdmin();
+  const { message } = await request.json();
   const isApproval = request.nextUrl.searchParams.get("status") === "update";
 
-  try {
-    const resultMessage = isApproval
-      ? await approveRequest(requestId, approvedById)
-      : await rejectRequest(requestId, approvedById, message);
-    return NextResponse.json({ success: true, message: resultMessage });
-  } catch (error) {
-    return approvalFailed(error);
-  }
-}
+  const resultMessage = isApproval
+    ? await approveRequest(Number(id), admin.id)
+    : await rejectRequest(Number(id), admin.id, message);
+  return NextResponse.json({ success: true, message: resultMessage });
+}, jsonError({ success: false, error: "Approval failed" }));

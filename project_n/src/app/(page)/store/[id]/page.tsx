@@ -18,13 +18,13 @@ export default async function StorePage(props: {params: Promise<{ id: number }>;
   }
   const store = (await prisma.store.findUnique({
     where: { id: storeId },
-    include: { user: true, Product: true },
+    include: { Product: true },
   })) as storeInterface;
   return (
     <>
       <div className="flex flex-col w-full space-y-2  ">
         <ImageStore
-          ownerId={store?.user!.id}
+          ownerId={store?.userId}
           store={store}
           storeId={storeId}
         />

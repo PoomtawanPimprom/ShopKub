@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { AuthError } from "./auth";
 
 type ErrorResponder = (error: unknown) => Response;
 
@@ -54,6 +55,7 @@ export function withErrorHandler<Params = unknown>(
     try {
       return await handler(request, params);
     } catch (error) {
+      if (error instanceof AuthError) return error.toResponse();
       return onError(error);
     }
   };

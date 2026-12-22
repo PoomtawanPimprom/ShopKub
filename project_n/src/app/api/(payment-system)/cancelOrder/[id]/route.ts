@@ -2,27 +2,24 @@ import { NextResponse } from "next/server";
 import { withErrorHandler } from "@/lib/api/routeHandler";
 import { OrderItemStatusId, OrderStatusId } from "@/lib/constants";
 import prisma from "@/lib/prisma/db";
+import { requireOpenOrder } from "../../order";
 
 // id = orderDetailId
 export const PUT = withErrorHandler<{ id: string }>(async (_request, { id }) => {
-  const orderDetailId = Number(id);
+  const order = await requireOpenOrder(id);
 
-  const orderDetail = await prisma.orderDetail.update({
-    where: { id: orderDetailId },
-    data: { orderStatusId: OrderStatusId.Cancelled },
+  await prisma.orderDetail.update({
+    where: { id: order.id, orderStatusId: OrderStatusId.InProgress },
+    data: {
+      orderStatusId: OrderStatusId.Cancelled,
+      // Detach the discount so the user can use it again.
+      discountId: null,
+    },
   });
   await prisma.orderItem.updateMany({
-    where: { orderDetailId },
+    where: { orderDetailId: order.id },
     data: { orderItemStatusId: OrderItemStatusId.Cancelled },
   });
-
-  // Detach the discount so the user can use it again.
-  if (orderDetail.discountId !== null) {
-    await prisma.orderDetail.update({
-      where: { id: orderDetailId },
-      data: { discountId: null },
-    });
-  }
 
   return NextResponse.json({ message: "ยกเลิกรายการสำเร็จ" }, { status: 200 });
 });

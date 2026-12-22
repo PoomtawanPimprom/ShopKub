@@ -1,20 +1,30 @@
 import { NextResponse } from "next/server";
+import { hash } from "bcryptjs";
+import { requireAdmin } from "@/lib/api/auth";
 import { describeRequestError } from "@/lib/api/requestError";
-import { withErrorHandler } from "@/lib/api/routeHandler";
+import { rethrowAs, withErrorHandler } from "@/lib/api/routeHandler";
 import prisma from "@/lib/prisma/db";
-import { toUserData } from "./userData";
+import { requireRoleManager } from "./access";
+import { publicUserSelect, toUserData } from "./userData";
 
-export async function GET() {
-  const users = await prisma.user.findMany();
+export const GET = withErrorHandler(async () => {
+  await requireAdmin();
+  const users = await prisma.user.findMany({ select: publicUserSelect });
   return NextResponse.json(users);
-}
+}, rethrowAs("Failed to fetch users"));
 
 export const POST = withErrorHandler(
   async (request) => {
+    const admin = await requireAdmin();
     const userData = toUserData(await request.json());
+    requireRoleManager(admin, userData.roleId);
     // The display name starts out as the username.
     await prisma.user.create({
-      data: { ...userData, name: userData.username },
+      data: {
+        ...userData,
+        name: userData.username,
+        password: userData.password && (await hash(userData.password, 10)),
+      },
     });
     return new NextResponse("User created successfully", { status: 201 });
   },

@@ -25,6 +25,7 @@ export default async function PaymentPage(props: {params: Promise<{ id: number }
 
   const user = (await prisma.user.findUnique({
     where: { id: userId },
+    select: { id: true },
   })) as userInterface;
 
   const userAddressDefault = (await prisma.userAddress.findFirst({
@@ -77,7 +78,6 @@ export default async function PaymentPage(props: {params: Promise<{ id: number }
           <div className="flex flex-col gap-2">
             <div>
               <Payment
-                userId={userId}
                 orderDetailId={orderDetailData.id}
                 amount={
                   orderItemsData.reduce(

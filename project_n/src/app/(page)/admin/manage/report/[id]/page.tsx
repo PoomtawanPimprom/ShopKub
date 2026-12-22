@@ -1,7 +1,9 @@
 import BackButton from "./BackButton";
 import InfoReportComponent from "./infoReport";
+import { requireAdminPage } from "../../../requireAdminPage";
 
 const ManageReportByIdPage = async (props: { params: Promise<{ id: number }> }) => {
+  await requireAdminPage();
   const params = await props.params;
   const reportId = Number(params.id);
   return (

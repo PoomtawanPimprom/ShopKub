@@ -35,3 +35,9 @@ export const WithdrawnState = {
   Requested: 1,
   Withdrawn: 2,
 } as const;
+
+export const RoleId = {
+  User: 1,
+  Admin: 2,
+  SuperAdmin: 3,
+} as const;

@@ -1,6 +1,7 @@
 import { orderItemInterface } from "@/app/interface/orderItemInterface";
 import prisma from "@/lib/prisma/db";
 import StoreSideBar from "../../StoreSideBar";
+import { requireStoreOwnerPage } from "../../requireStoreOwnerPage";
 import DataTable from "./Table";
 import { userAddressInterface } from "@/app/interface/userAddressInterface";
 
@@ -9,6 +10,7 @@ export default async function toShipPage(props: {
 }) {
   const params = await props.params;
   const storeId = Number(params.id);
+  await requireStoreOwnerPage(storeId);
   const toShipItems = (await prisma.orderItem.findMany({
     where: { storeId: storeId ,orderItemStatusId: 2 },
     orderBy: { orderItemStatusId: "desc" },

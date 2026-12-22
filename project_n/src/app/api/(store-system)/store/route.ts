@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
+import { requireUser } from "@/lib/api/auth";
 import { jsonError, withErrorHandler } from "@/lib/api/routeHandler";
 import prisma from "@/lib/prisma/db";
 
 export const POST = withErrorHandler(async (request) => {
+  const { id: userId } = await requireUser();
   const {
     name,
-    userId,
     description,
     imageLogoURL,
     imageLogoFileName,

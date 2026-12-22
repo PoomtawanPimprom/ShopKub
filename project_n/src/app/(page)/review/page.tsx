@@ -14,7 +14,7 @@ export default async function ReviewPage({
   const allReviewsByProductId = (await prisma.review.findMany({
     where: { productId },
     include: {
-      user: true,
+      user: { select: { id: true, name: true, profile: true } },
     },
   })) as reivewInterface[];
 

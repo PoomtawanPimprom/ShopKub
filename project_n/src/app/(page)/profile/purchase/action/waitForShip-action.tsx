@@ -1,5 +1,6 @@
 "use server";
 
+import { AuthError, requireSelfOrAdmin } from "@/lib/api/auth";
 import prisma from "@/lib/prisma/db";
 import nodemailer from "nodemailer";
 
@@ -37,6 +38,7 @@ export async function ReportShippinpAction(_: unknown, formdata: FormData) {
     const orderItem = await prisma.orderItem.findFirst({
       select: {
         reportAt: true,
+        orderDetail: { select: { userId: true } },
         product: {
           select: {
             name: true,
@@ -56,6 +58,8 @@ export async function ReportShippinpAction(_: unknown, formdata: FormData) {
       },
       where: { id: orderItemId },
     });
+
+    await requireSelfOrAdmin(orderItem?.orderDetail?.userId);
 
     if (!orderItem || !orderItem.product.store.user.email) {
       return { message: "ไม่สามารถดำเนินการได้: ไม่พบข้อมูลร้านค้า" };
@@ -102,6 +106,7 @@ export async function ReportShippinpAction(_: unknown, formdata: FormData) {
 
     return { message: "ไม่สามารถดำเนินการได้" };
   } catch (error) {
+    if (error instanceof AuthError) return { message: error.message };
     console.error("ReportShippinpAction error:", error);
     return { message: "เกิดข้อผิดพลาดขณะส่งคำร้อง กรุณาลองใหม่อีกครั้ง" };
   }

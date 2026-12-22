@@ -4,6 +4,9 @@ const API_URL = "/api/profile";
 
 export async function getUserById(id: number) {
   const res = await fetchJson("GET", `${API_URL}/${id}`);
+  if (!res.ok) {
+    throw new Error("Failed to fetch user");
+  }
   return res.json();
 }
 
