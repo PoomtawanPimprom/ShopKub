@@ -1,6 +1,5 @@
 "use client";
 import { FaRegTrashAlt } from "react-icons/fa";
-import { MdEdit } from "react-icons/md";
 import { AiOutlineSearch } from "react-icons/ai";
 import { useState, ChangeEvent, useEffect } from "react";
 import { discountInterface } from "@/app/interface/discountInterface";
@@ -12,28 +11,25 @@ import {
   updatePromotionById,
 } from "@/app/service/discount/service";
 import { useToast } from "@/hooks/use-toast";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/app/components/ui/dialog";
+import { getErrorMessage } from "@/app/component/formErrors";
 import AdminSideBar from "../../AdminSideBar";
+import EditPromotionDialog from "./component/EditPromotionDialog";
+import PromotionField from "./component/PromotionField";
+
+const EMPTY_PROMOTION: discountInterface = {
+  id: 0,
+  name: "",
+  code: "",
+  discountAmount: 0,
+  isActive: false,
+};
 
 export default function AdminPromotions() {
   const { toast } = useToast();
   const [search, setSearch] = useState<string>("");
   const [promotions, setPromotions] = useState<discountInterface[]>([]);
   const [enablePromotions, setEnablePromotions] = useState<discountInterface[]>([]);
-  const [formData, setFormData] = useState<discountInterface>({
-    id: 0,
-    name: "",
-    code: "",
-    discountAmount: 0,
-    isActive: false,
-  });
+  const [formData, setFormData] = useState<discountInterface>(EMPTY_PROMOTION);
 
   // OnChange Search input
   const handleSearchChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -46,9 +42,7 @@ export default function AdminPromotions() {
   );
 
   // OnChange input
-  const handleInputChange = (
-    e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
-  ) => {
+  const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
 
     setFormData((prevState) => ({
@@ -66,13 +60,7 @@ export default function AdminPromotions() {
     };
     await createPromotion(submissionData);
     fetchPromotionData();
-    setFormData({
-      id: 0,
-      name: "",
-      code: "",
-      discountAmount: 0,
-      isActive: false,
-    });
+    setFormData(EMPTY_PROMOTION);
     toast({
       title: "อัพเดทข้อมูลเรียบร้อย",
       variant: "success",
@@ -84,7 +72,6 @@ export default function AdminPromotions() {
   ) => {
     e.preventDefault();
     try {
-      console.log(formData);
       await updatePromotionById(formData.id, {
         name: formData.name,
         discountAmount: parseInt(formData.discountAmount.toString()),
@@ -95,21 +82,14 @@ export default function AdminPromotions() {
         variant: "success",
       });
       fetchPromotionData();
-      setFormData({
-        id: 0,
-        name: "",
-        code: "",
-        discountAmount: 0,
-        isActive: false,
-      });
-    } catch (error: any) {
-      console.error("Failed to update promotion:", error.message);
+      setFormData(EMPTY_PROMOTION);
+    } catch (error) {
+      console.error("Failed to update promotion:", getErrorMessage(error));
     }
   };
 
   // Delete promotion
   const deleteDataPromotion = async (id: Number) => {
-    // console.log(id);
     await deletePromotionById(id);
     toast({
       title: "ลบข้อมูลเรียบร้อย",
@@ -128,20 +108,12 @@ export default function AdminPromotions() {
       setPromotions(updatedPromotions);
       // find id promotion
       const updatedPromo = updatedPromotions.find((promo) => promo.id === id);
-      // console.log(updatedPromo?.isActive)
       await updatePromotionById(id, { isActive: updatedPromo?.isActive });
       fetchEnablePromotions()
-      if (updatedPromo?.isActive === true) {
-        toast({
-          title: "ใช้งานโปรโมชั่นนี้",
-          variant: "default",
-        });
-      } else {
-        toast({
-          title: "ยกเลิกโปรโมชั่นนี้",
-          variant: "default",
-        });
-      }
+      toast({
+        title: updatedPromo?.isActive ? "ใช้งานโปรโมชั่นนี้" : "ยกเลิกโปรโมชั่นนี้",
+        variant: "default",
+      });
     } catch (error) {
       console.error("Failed to update promotion:", error);
       // Set before value
@@ -181,27 +153,28 @@ export default function AdminPromotions() {
           <form onSubmit={onSubmitAddPromotion} className="space-y-4 dark:bg-zinc-800 p-4 rounded-lg shadow-md w-2/5 mx-auto sm:mx-0">
             <h2 className="text-xl font-semibold">เพิ่มโปรโมชั่น</h2>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="name" className="block text-sm font-medium">
-                  ชื่อโปรโมชั่น
-                </label>
-                <input type="text" name="name" value={formData.name} onChange={handleInputChange} className="w-full border rounded-md p-2" required/>
-              </div>
-
-              <div>
-                <label htmlFor="code" className="block text-sm font-medium">
-                  รหัสส่วนลด
-                </label>
-                <input type="text" name="code" value={formData.code} onChange={handleInputChange} className="w-full border rounded-md p-2"required/>
-              </div>
-
-              <div>
-                <label htmlFor="discountAmount" className="block text-sm font-medium">
-                  ส่วนลด
-                </label>
-                <input type="number" name="discountAmount" value={formData.discountAmount} onChange={handleInputChange} className="w-full border rounded-md p-2" min={0} required/>
-              </div>
-
+              <PromotionField
+                label="ชื่อโปรโมชั่น"
+                type="text"
+                name="name"
+                value={formData.name}
+                onChange={handleInputChange}
+              />
+              <PromotionField
+                label="รหัสส่วนลด"
+                type="text"
+                name="code"
+                value={formData.code}
+                onChange={handleInputChange}
+              />
+              <PromotionField
+                label="ส่วนลด"
+                type="number"
+                name="discountAmount"
+                value={formData.discountAmount}
+                onChange={handleInputChange}
+                min={0}
+              />
             </div>
             <button type="submit" className="w-full py-2 px-4 text-white bg-gray-600 rounded-lg shadow-md hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 transition">
               เพิ่มโปรโมชั่น
@@ -268,88 +241,13 @@ export default function AdminPromotions() {
                   </td>
                   <td className="border p-2">
                     <div className="flex justify-center gap-2">
-                      <Dialog>
-                        <DialogTrigger
-                          asChild
-                          onClick={() => {
-                            setFormData(promo);
-                          }}
-                        >
-                          <button className="w-full sm:w-auto px-4 py-2 text-white bg-gray-600 rounded-lg shadow-md hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2">
-                            <MdEdit />
-                          </button>
-                        </DialogTrigger>
-                        <DialogContent>
-                          <DialogHeader>
-                            <DialogTitle>แก้ไขโปรโมชั่น</DialogTitle>
-                          </DialogHeader>
-                          <form
-                            className="space-y-4 bg-white p-4 rounded-lg max-w-xl mx-auto sm:mx-0"
-                            onSubmit={onSubmitUpdatePromotion}
-                          >
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                              <div>
-                                <label
-                                  htmlFor="name"
-                                  className="block text-sm font-medium"
-                                >
-                                  ชื่อโปรโมชั่น
-                                </label>
-                                <input
-                                  type="text"
-                                  name="name"
-                                  value={formData.name}
-                                  onChange={handleInputChange}
-                                  className="w-full border rounded-md p-2"
-                                  required
-                                />
-                              </div>
-                              <div>
-                                <label
-                                  htmlFor="discountAmount"
-                                  className="block text-sm font-medium"
-                                >
-                                  ส่วนลด
-                                </label>
-                                <input
-                                  type="number"
-                                  name="discountAmount"
-                                  value={formData.discountAmount}
-                                  onChange={handleInputChange}
-                                  className="w-full border rounded-md p-2"
-                                  min={0}
-                                  required
-                                />
-                              </div>
-                            </div>
-                            <div className="flex justify-end gap-2">
-                              <DialogClose asChild>
-                                <button
-                                  onClick={() => setFormData({
-                                    id: 0,
-                                    name: "",
-                                    code: "",
-                                    discountAmount: 0,
-                                    isActive: false,
-                                  })}
-                                  type="button"
-                                  className="px-4 py-2 text-sm text-gray-700 bg-white border rounded-lg shadow-sm hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2"
-                                >
-                                  ยกเลิก
-                                </button>
-                              </DialogClose>
-                              <DialogClose asChild>
-                                <button
-                                  type="submit"
-                                  className="px-4 py-2 text-sm text-white bg-gray-600 rounded-lg shadow-md hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2"
-                                >
-                                  บันทึก
-                                </button>
-                              </DialogClose>
-                            </div>
-                          </form>
-                        </DialogContent>
-                      </Dialog>
+                      <EditPromotionDialog
+                        formData={formData}
+                        onOpen={() => setFormData(promo)}
+                        onCancel={() => setFormData(EMPTY_PROMOTION)}
+                        onInputChange={handleInputChange}
+                        onSubmit={onSubmitUpdatePromotion}
+                      />
                       <button onClick={() => deleteDataPromotion(promo.id)} className="w-full sm:w-auto px-4 py-2 text-white bg-red-600 rounded-lg shadow-md hover:bg-red-500 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2">
                         <FaRegTrashAlt />
                       </button>

@@ -1,6 +1,6 @@
 "use client";
 import { z } from "zod";
-import { WithDrawalRequestInterface } from "@/app/interface/withDrawalRequestInterface";
+import { WithDrawalRequestInterface } from "@/app/interface/withdrawalRequestInterface";
 import {
   getAllDrawalRequestToApprove,
   updateApproveStatusDrawal,
@@ -18,7 +18,11 @@ import {
 } from "@/app/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useUser } from "@/app/context/userContext";
+import { getErrorMessage, getFieldErrors } from "@/app/component/formErrors";
 import { validateWithZod } from "@/lib/zod/Schema";
+import { formatWithdrawalDate } from "./component/formatWithdrawalDate";
+import WithdrawalDetails from "./component/WithdrawalDetails";
+import WithdrawalStatusBadge from "./component/WithdrawalStatusBadge";
 
 const AdminSideBar = dynamic(() => import("../../AdminSideBar"));
 const rejectMessageSchema = z.object({
@@ -70,21 +74,13 @@ export default function DrawalPage() {
       setIsRejecting(false);
       setMessage("");
       fetchData();
-    } catch (error: any) {
-      console.log(error)
-      if(error.fieldErrors){
-        toast({
-          variant: "destructive",
-          description: error.fieldErrors.message.message,
-        });
-      }
-      else{
-
-        toast({
-          variant: "destructive",
-          description: error.message,
-        });
-      }
+    } catch (error) {
+      console.error("Error rejecting withdrawal:", error);
+      toast({
+        variant: "destructive",
+        description:
+          getFieldErrors(error)?.message.message ?? getErrorMessage(error),
+      });
     }
   };
 
@@ -97,23 +93,12 @@ export default function DrawalPage() {
         description: res.message,
       });
       fetchData();
-    } catch (error: any) {
+    } catch (error) {
       toast({
         variant: "destructive",
-        description: error.message,
+        description: getErrorMessage(error),
       });
     }
-  };
-
-  const formatDate = (dateString: any) => {
-    if (!dateString) return "-";
-    const date = new Date(dateString);
-    return `${date.getDate()}/${
-      date.getMonth() + 1
-    }/${date.getFullYear()} ${date.getHours()}:${date
-      .getMinutes()
-      .toString()
-      .padStart(2, "0")}`;
   };
 
   return (
@@ -162,22 +147,10 @@ export default function DrawalPage() {
                           {request.amount.toLocaleString()} บาท
                         </td>
                         <td className="py-2 px-4 border-b">
-                          {formatDate(request.createdAt)}
+                          {formatWithdrawalDate(request.createdAt)}
                         </td>
                         <td className="py-2 px-4 border-b">
-                          {request.statusId === 1 ? (
-                            <span className="inline-block px-2 py-1 text-xs font-medium rounded-full bg-yellow-100 text-yellow-800">
-                              รออนุมัติ
-                            </span>
-                          ) : request.statusId === 2 ? (
-                            <span className="inline-block px-2 py-1 text-xs font-medium rounded-full bg-green-100 text-green-800">
-                              อนุมัติแล้ว
-                            </span>
-                          ) : (
-                            <span className="inline-block px-2 py-1 text-xs font-medium rounded-full bg-red-100 text-red-800">
-                              ปฏิเสธ
-                            </span>
-                          )}
+                          <WithdrawalStatusBadge statusId={request.statusId} />
                         </td>
                         <td className="py-2 px-4 border-b">
                           <button
@@ -213,51 +186,7 @@ export default function DrawalPage() {
             </DialogDescription>
           </DialogHeader>
 
-          {selectedRequest && (
-            <div className="space-y-4 py-4">
-              <div className="grid grid-cols-3 gap-2">
-                <div className="font-medium">เลขที่บัญชี:</div>
-                <div className="col-span-2">
-                  {selectedRequest.bookBank!.accountNumber}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <div className="font-medium">ชื่อบัญชี:</div>
-                <div className="col-span-2">{selectedRequest.bookBank!.accountName}</div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <div className="font-medium">ธนาคาร:</div>
-                <div className="col-span-2">{selectedRequest.bookBank!.bankName}</div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <div className="font-medium">จำนวนเงิน:</div>
-                <div className="col-span-2">
-                  {selectedRequest.amount.toLocaleString()} บาท
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <div className="font-medium">วันที่สร้าง:</div>
-                <div className="col-span-2">
-                  {formatDate(selectedRequest.createdAt)}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <div className="font-medium">สถานะ:</div>
-                <div className="col-span-2">
-                  {selectedRequest.statusId === 1
-                    ? "รออนุมัติ"
-                    : selectedRequest.statusId === 2
-                    ? "อนุมัติแล้ว"
-                    : "ปฏิเสธ"}
-                </div>
-              </div>
-            </div>
-          )}
+          {selectedRequest && <WithdrawalDetails request={selectedRequest} />}
 
           <DialogFooter className="flex justify-between sm:justify-between">
             <button

@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/app/components/ui/dialog";
+import LoadingLabel from "@/app/component/LoadingLabel";
 import { useToast } from "@/hooks/use-toast";
 import { useSession } from "next-auth/react";
 import { createWithDrawalReq } from "@/app/service/withdrawal-request/service";
@@ -21,9 +22,10 @@ import { WithDrawalBookBankInterface } from "@/app/interface/withDrawalBookBankI
 import { validateWithZod, withDrawalReqSchema } from "@/lib/zod/Schema";
 
 import WithdrawalCreateDialog from "./WithdrawalCreateDialog";
-import bankList from "@/json/bankList";
+import BankLogo from "./BankLogo";
 import EditBookBankDialog from "./EditBookBankDialog";
 import SelectBookBankDialog from "./SelectBookBankDialog";
+import { toastWithdrawalError } from "./withdrawalForm";
 
 interface WithdrawalDialogProps {
   open: boolean;
@@ -48,49 +50,15 @@ export default function WithdrawalDialog({
     []
   );
 
-  const [selectBookBank, setselectBookBank] =
+  const [selectBookBank, setSelectBookBank] =
     useState<WithDrawalBookBankInterface>();
   const [isLoading, setIsLoading] = useState(false);
-  // dialog-create
-  const [dialogCreateOpen, setDialogCreateOpen] = useState(false);
-  // dialog-edit
-  const [dialogEditOpen, setDialogEditOpen] = useState(false);
-  // dialog-select
-  const [dialogSelectOpen, setDialogSelectOpen] = useState(false);
-
-  // default status
+  // whether the selected account becomes the default one
   const [defaultStatus, setDefaultStatus] = useState(false);
 
-  // dialog-create
-  const openCreateDialog = () => {
-    setDialogCreateOpen(true);
-  };
-
-  const closeCreateDialog = () => {
-    setDialogCreateOpen(false);
-  };
-  // dialog-select
-  const openSelectDialog = () => {
-    setDialogSelectOpen(true);
-  };
-
-  const closeSelectDialog = () => {
-    setDialogSelectOpen(false);
-  };
-
-  // dialog-edit
-  const openEditDialog = () => {
-    setDialogEditOpen(true);
-  };
-
-  const closeEditDialog = () => {
-    setDialogEditOpen(false);
-  };
-
-  // dialog
-  const closeDialog = () => {
-    onOpenChange(false);
-  };
+  const [dialogCreateOpen, setDialogCreateOpen] = useState(false);
+  const [dialogEditOpen, setDialogEditOpen] = useState(false);
+  const [dialogSelectOpen, setDialogSelectOpen] = useState(false);
 
   const handleWithdraw = async () => {
     try {
@@ -116,51 +84,26 @@ export default function WithdrawalDialog({
         description: res.message,
       });
       onClose();
-    } catch (error: any) {
-      console.log(error);
-      if (error.fieldErrors) {
-        const errorMessages = Object.values(error.fieldErrors)
-          .map((err: any) => err.message)
-          .join(", ");
-
-        toast({
-          variant: "destructive",
-          description: errorMessages,
-        });
-      } else {
-        toast({
-          variant: "destructive",
-          description: error.error,
-        });
-      }
+    } catch (error) {
+      console.error("Error requesting withdrawal:", error);
+      toastWithdrawalError(error);
     } finally {
       setIsLoading(false);
     }
   };
 
-  const renderImage = (bankname: string) => {
-    const result = bankList.find((item) => item.engName === bankname);
-    return <img className="block w-10 h-10 rounded-md" src={result?.logo} />;
-  };
-
   const fetchData = async () => {
-    if (!session?.user?.id) {
-      return;
-    }
+    if (!session?.user?.id) return;
 
     const res = await getAllBookBankByUserId(Number(session.user.id));
-    setAllBookBank(res.bookBank);
+    const bookBanks: WithDrawalBookBankInterface[] = res.bookBank;
+    setAllBookBank(bookBanks);
 
-    const default_bookBank = res.bookBank.find(
-      (bookBank: any) => bookBank.default === true
-    );
-
-    if (default_bookBank && default_bookBank.id !== null) {
-      localStorage.setItem("bbid", default_bookBank.id);
-      setselectBookBank(default_bookBank);
+    const defaultBookBank = bookBanks.find((item) => item.default === true);
+    if (defaultBookBank && defaultBookBank.id !== null) {
+      localStorage.setItem("bbid", String(defaultBookBank.id));
+      setSelectBookBank(defaultBookBank);
     }
-
-    return;
   };
 
   useEffect(() => {
@@ -168,16 +111,17 @@ export default function WithdrawalDialog({
   }, []);
 
   useEffect(() => {
-    const default_bookBank = allBookBank.find(
-      (bookBank) => bookBank.default === true
+    const hasDefaultBookBank = allBookBank.some(
+      (item) => item.default === true
     );
-    if (!default_bookBank) {
-      setselectBookBank(default_bookBank);
-    } else {
-      setselectBookBank(allBookBank[0]);
+    if (hasDefaultBookBank) {
+      setSelectBookBank(allBookBank[0]);
       setDefaultStatus(true);
+    } else {
+      setSelectBookBank(undefined);
     }
   }, [selectBookBank]);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
@@ -197,7 +141,7 @@ export default function WithdrawalDialog({
               เลือกบัญชีธนาคาร
             </label>
             <button
-              onClick={openCreateDialog}
+              onClick={() => setDialogCreateOpen(true)}
               className=" text-sm text-primary hover:underline"
               type="button"
             >
@@ -205,11 +149,11 @@ export default function WithdrawalDialog({
             </button>
           </div>
           <div
-            onClick={openSelectDialog}
+            onClick={() => setDialogSelectOpen(true)}
             className="group relative flex mt-1 px-4 py-2 border rounded-lg w-full cursor-pointer hover:bg-gray-50 hover:border-blue-300  transition-all duration-200"
           >
             <div className="flex mr-2">
-              {renderImage(selectBookBank?.bankName!)}
+              <BankLogo bankName={selectBookBank?.bankName} />
             </div>
             <p className="absolute hidden group-hover:block text-xs text-blue-600 bg-blue-50 px-2 py-1 rounded-md top-0 right-0 mr-16 -mt-2">
               กดเพื่อเลือกบัญชี
@@ -229,7 +173,7 @@ export default function WithdrawalDialog({
                   className="text-sm text-blue-600 hover:text-blue-800 ml-16 sm:ml-64"
                   onClick={(e) => {
                     e.stopPropagation();
-                    openEditDialog();
+                    setDialogEditOpen(true);
                   }}
                 >
                   แก้ไข
@@ -260,7 +204,7 @@ export default function WithdrawalDialog({
         <DialogFooter className="flex justify-between sm:justify-between text-white">
           <button
             className="px-4 py-2 rounded-md bg-zinc-500"
-            onClick={closeDialog}
+            onClick={() => onOpenChange(false)}
           >
             ยกเลิก
           </button>
@@ -270,29 +214,7 @@ export default function WithdrawalDialog({
             className="bg-primary hover:bg-primary/80 px-4 py-2 rounded-md"
           >
             {isLoading ? (
-              <span className="flex items-center justify-center">
-                <svg
-                  className="animate-spin h-4 w-4 mr-2"
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                >
-                  <circle
-                    className="opacity-25"
-                    cx="12"
-                    cy="12"
-                    r="10"
-                    stroke="currentColor"
-                    strokeWidth="4"
-                  ></circle>
-                  <path
-                    className="opacity-75"
-                    fill="currentColor"
-                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                  ></path>
-                </svg>
-                กำลังทำรายการ...
-              </span>
+              <LoadingLabel>กำลังทำรายการ...</LoadingLabel>
             ) : (
               "เบิกเงิน"
             )}
@@ -301,22 +223,19 @@ export default function WithdrawalDialog({
       </DialogContent>
       <WithdrawalCreateDialog
         open={dialogCreateOpen}
-        onClose={closeCreateDialog}
-        onOpenChange={openCreateDialog}
+        onClose={() => setDialogCreateOpen(false)}
         fetchAllBook={fetchData}
-      ></WithdrawalCreateDialog>
+      />
       <EditBookBankDialog
         bookBank={selectBookBank}
         open={dialogEditOpen}
-        onClose={closeEditDialog}
-        onOpenChange={openEditDialog}
+        onClose={() => setDialogEditOpen(false)}
         fetchAllBook={fetchData}
       />
       <SelectBookBankDialog
         open={dialogSelectOpen}
-        onClose={closeSelectDialog}
-        onOpenChange={openSelectDialog}
-        selectBookBank={setselectBookBank}
+        onClose={() => setDialogSelectOpen(false)}
+        selectBookBank={setSelectBookBank}
         AllBookBank={allBookBank}
       />
     </Dialog>
