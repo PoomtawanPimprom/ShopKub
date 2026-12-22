@@ -1,4 +1,4 @@
 export interface productStatusInterface {
     id: number
-    name: String
+    name: string
 }

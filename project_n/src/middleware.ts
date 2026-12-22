@@ -1,71 +1,51 @@
 import { getToken } from "next-auth/jwt";
 import { NextRequest, NextResponse } from "next/server";
 
+const LOGIN_REQUIRED_PREFIXES = ["/profile", "/store/manage", "/store/create"];
+const USER_ROLE_ID = "1";
+
+/**
+ * /store/manage/product/:storeId/... carries the store id in the middle of the
+ * path; every other /store/manage/... page ends with it.
+ */
+function getManagedStoreId(pathname: string): string | undefined {
+  const segments = pathname.split("/");
+  return pathname.startsWith("/store/manage/product")
+    ? segments[4]
+    : segments[segments.length - 1];
+}
+
 export async function middleware(request: NextRequest) {
   const user = await getToken({
     req: request,
     secret: process.env.NEXTAUTH_SECRET,
   });
-
-  // // Get the pathname of the request
   const { pathname } = request.nextUrl;
+  const redirectTo = (path: string) =>
+    NextResponse.redirect(new URL(path, request.url));
 
-  if (pathname.startsWith("/profile") && !user) {
-    return NextResponse.redirect(new URL("/login", request.url));
+  if (
+    !user &&
+    LOGIN_REQUIRED_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+  ) {
+    return redirectTo("/login");
   }
 
-  if (pathname.startsWith("/store/manage") && !user) {
-    return NextResponse.redirect(new URL("/login", request.url));
-  }
-  if (pathname.startsWith("/store/create") && !user) {
-    return NextResponse.redirect(new URL("/login", request.url));
-  }
-
-  if (pathname.startsWith("/store/manage/product")) {
-    const pathSegments = pathname.split("/");
-    const storeIdInPath = pathSegments[4];
-
-    if (!user || !user.storeId) {
-      return NextResponse.redirect(new URL("/", request.url));
-    }
-
-    if (storeIdInPath !== `${user.storeId}`) {
-      return NextResponse.redirect(new URL("/", request.url));
-    }
-  }
-
-  // protect store/manage/.../:storeId
+  // Sellers may only manage their own store.
   if (pathname.startsWith("/store/manage")) {
-    if (!user || !user.storeId) {
-      return NextResponse.redirect(new URL("/", request.url));
-    }
-
-    if (pathname.startsWith("/store/manage/product")) {
-      const pathSegments = pathname.split("/");
-      const storeIdInPath = pathSegments[4];
-
-      if (storeIdInPath !== `${user.storeId}`) {
-        return NextResponse.redirect(new URL("/", request.url));
-      }
-    } else {
-      const pathSegments = pathname.split("/");
-      const storeIdInPath = pathSegments[pathSegments.length - 1];
-
-      if (storeIdInPath !== `${user.storeId}`) {
-        return NextResponse.redirect(new URL("/", request.url));
-      }
+    const ownsStore =
+      user?.storeId && getManagedStoreId(pathname) === `${user.storeId}`;
+    if (!ownsStore) {
+      return redirectTo("/");
     }
   }
 
-  // If the pathname starts with /protected and the user is not an admin, redirect to the home page
-  if (pathname.startsWith("/admin") && (!user || user.roleId === "1")) {
-    return NextResponse.redirect(new URL("/", request.url));
+  if (
+    pathname.startsWith("/admin") &&
+    (!user || user.roleId === USER_ROLE_ID)
+  ) {
+    return redirectTo("/");
   }
 
-  // Continue with the request if the user is an admin or the route is not protected
   return NextResponse.next();
 }
-
-// export const config = {
-//     matcher: ['/api/profile/:path*', '/api/:path*'], // กำหนดเส้นทางที่ middleware จะทำงาน
-// }
