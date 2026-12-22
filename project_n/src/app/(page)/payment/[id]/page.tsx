@@ -1,7 +1,7 @@
 import prisma from "@/lib/prisma/db";
 import { userInterface } from "@/app/interface/userInterface";
 import { getServerSession } from "next-auth";
-import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { authOptions } from "@/lib/authOptions";
 import { redirect } from "next/navigation";
 import { userAddressInterface } from "@/app/interface/userAddressInterface";
 //component

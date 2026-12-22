@@ -3,7 +3,7 @@ import "./globals.css";
 import { Toaster } from "@/app/components/ui/toaster";
 import SessionProvider from "./component/SessionProvider";
 import { getServerSession } from "next-auth";
-import { authOptions } from "./api/auth/[...nextauth]/route";
+import { authOptions } from "@/lib/authOptions";
 import { ThemeProvider } from "./component/ThemeProvider";
 import { CartProvider } from "@/app/context/cartContext";
 import { UserProvider } from "./context/userContext";
