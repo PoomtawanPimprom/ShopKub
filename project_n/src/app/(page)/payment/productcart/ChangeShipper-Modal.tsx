@@ -14,13 +14,18 @@ type Modalprop = {
   onClose: () => void;
 };
 
-export default function ChangeShipperModal({ open, onClose,orderDetailId }: Modalprop) {
+export default function ChangeShipperModal(props: Modalprop) {
   const router = useRouter();
   const { data: session } = useSession();
   if (!session) {
     router.push("/login");
     return;
   }
+
+  return <ChangeShipperForm {...props} />;
+}
+
+function ChangeShipperForm({ open, onClose, orderDetailId }: Modalprop) {
   const UpdateTransprotActionBindOrderDetailId = UpdateTransprotAction.bind(null, {
     orderDetailId: orderDetailId.toString()
   });

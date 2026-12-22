@@ -30,7 +30,14 @@ export default function CreateReview({ product }: prop) {
     router.push(`/login`);
     return;
   }
-  const userId = Number(session.user?.id);
+
+  return (
+    <CreateReviewForm product={product} userId={Number(session.user?.id)} />
+  );
+}
+
+function CreateReviewForm({ product, userId }: prop & { userId: number }) {
+  const router = useRouter();
 
   const MAX_FILES = 5;
   const ALLOWED_FILE_TYPES = ["image/jpeg", "image/png", "image/webp"];

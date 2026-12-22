@@ -9,6 +9,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { cartItemInterface } from "@/app/interface/cartItemInterface";
 import { CreateOrder } from "@/app/service/(payment)/service";
+import type { Session } from "next-auth";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Loading from "@/app/loading";
@@ -31,7 +32,6 @@ const getTotalPrice = (carts: cartItemInterface[]) =>
 
 function Cart() {
   const router = useRouter();
-  const { fetchCartAll } = useCart();
   const { data: session, status } = useSession();
 
   useEffect(() => {
@@ -44,6 +44,12 @@ function Cart() {
     return <Loading />;
   }
 
+  return <CartContent session={session} />;
+}
+
+function CartContent({ session }: { session: Session }) {
+  const router = useRouter();
+  const { fetchCartAll } = useCart();
   const { toast } = useToast();
   const [item, setItem] = useState<cartItemInterface[]>([]);
   const [selectedItems, setSelectedItems] = useState<number[]>([]);
@@ -132,10 +138,10 @@ function Cart() {
   };
 
   useEffect(() => {
-    if (status === "authenticated" && session?.user?.id) {
+    if (session.user?.id) {
       fetchCartDatas(); // เรียกใช้เมื่อ session พร้อมใช้งาน
     }
-  }, [status, session]);
+  }, [session]);
 
   return (
     <section className="h-screen sm:py-16 lg:py-20">
