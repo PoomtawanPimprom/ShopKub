@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { withErrorHandler } from "@/lib/api/routeHandler";
 import prisma from "@/lib/prisma/db";
+import { requireProductOwner } from "@/app/api/(product-system)/product/productAccess";
 
 interface InventoryValues {
   productID: number;
@@ -19,6 +20,8 @@ async function saveInventory(inventoryId: number, values: InventoryValues) {
   const existing = inventoryId
     ? await prisma.inventory.findUnique({ where: { id: inventoryId } })
     : null;
+  await requireProductOwner(existing?.productID ?? productID);
+
   if (existing) {
     await prisma.inventory.update({
       where: { id: inventoryId },
@@ -74,6 +77,11 @@ export const PUT = withErrorHandler<{ id: string }>(async (request, { id }) => {
 // id = inventoryId
 export const DELETE = withErrorHandler<{ id: string }>(
   async (_request, { id }) => {
+    const inventory = Number(id)
+      ? await prisma.inventory.findUnique({ where: { id: Number(id) } })
+      : null;
+    await requireProductOwner(inventory?.productID ?? NaN);
+
     await prisma.inventory.delete({ where: { id: Number(id) } });
     return NextResponse.json("delete success");
   }

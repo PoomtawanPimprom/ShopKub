@@ -1,16 +1,18 @@
 import { NextResponse } from "next/server";
+import { requireStoreOwner } from "@/lib/api/auth";
 import { withErrorHandler } from "@/lib/api/routeHandler";
 import prisma from "@/lib/prisma/db";
 
 export const GET = withErrorHandler<{ id: string }>(async (_request, { id }) => {
   const store = await prisma.store.findUnique({
     where: { id: Number(id) },
-    include: { user: true },
+    include: { user: { select: { id: true } } },
   });
   return NextResponse.json(store);
 });
 
 export const PUT = withErrorHandler<{ id: string }>(async (request, { id }) => {
+  await requireStoreOwner(id);
   const {
     name,
     description,
@@ -48,6 +50,7 @@ export const PUT = withErrorHandler<{ id: string }>(async (request, { id }) => {
 
 export const DELETE = withErrorHandler<{ id: string }>(
   async (_request, { id }) => {
+    await requireStoreOwner(id);
     await prisma.store.delete({ where: { id: Number(id) } });
     return NextResponse.json("deleted successfully", { status: 200 });
   }

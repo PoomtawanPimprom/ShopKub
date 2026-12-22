@@ -25,7 +25,6 @@ export default function ProductCart({
 
   const AddDiscouteActionBindOrderDetail = AddDiscouteAction.bind(null, {
     orderDetailId: orderDetail.id,
-    userId: orderDetail.userId,
   });
 
   const handleCancel = async(event: React.FormEvent<HTMLFormElement>)=>{

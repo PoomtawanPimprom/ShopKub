@@ -1,5 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
-import { textError, withErrorHandler } from "@/lib/api/routeHandler";
+import { NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/api/auth";
+import { withErrorHandler } from "@/lib/api/routeHandler";
 import prisma from "@/lib/prisma/db";
 
 export const GET = withErrorHandler(async () => {
@@ -7,17 +8,14 @@ export const GET = withErrorHandler(async () => {
   return NextResponse.json(transports, { status: 200 });
 });
 
-export async function POST(request: NextRequest) {
+export const POST = withErrorHandler(async (request) => {
+  await requireAdmin();
   const { providerName, transportPrice } = await request.json();
-  try {
-    await prisma.transport.create({
-      data: { providerName, transportPrice: Number(transportPrice) },
-    });
-    return NextResponse.json(
-      { message: "create transport successfully" },
-      { status: 200 }
-    );
-  } catch (error) {
-    return textError(error);
-  }
-}
+  await prisma.transport.create({
+    data: { providerName, transportPrice: Number(transportPrice) },
+  });
+  return NextResponse.json(
+    { message: "create transport successfully" },
+    { status: 200 }
+  );
+});

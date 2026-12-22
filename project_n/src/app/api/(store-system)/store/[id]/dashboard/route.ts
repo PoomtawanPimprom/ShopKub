@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireStoreOwner } from "@/lib/api/auth";
 import { withErrorHandler } from "@/lib/api/routeHandler";
 import prisma from "@/lib/prisma/db";
 
@@ -76,6 +77,7 @@ function getSalesData(storeId: number) {
 
 export const GET = withErrorHandler<{ id: string }>(async (_request, { id }) => {
   const storeId = Number(id);
+  await requireStoreOwner(storeId);
   if (isNaN(storeId)) {
     return new NextResponse("Invalid store ID", { status: 400 });
   }

@@ -1,19 +1,20 @@
 "use server"
 
+import { requireUser } from "@/lib/api/auth";
 import prisma from "@/lib/prisma/db";
 import { revalidatePath } from "next/cache";
 
 type updatype = {
-    userId: number
     defalutAddressId?: number
 }
 
-export async function UpdateAddressAction({ userId, defalutAddressId }: updatype, formdata: FormData) {
+export async function UpdateAddressAction({ defalutAddressId }: updatype, formdata: FormData) {
+    const { id: userId } = await requireUser();
     const newAddressId = formdata.get('address');
     //in case doesn't have defalutAddressId
     if (!defalutAddressId) {
         await prisma.userAddress.update({
-            where: { userId: userId, id: Number(newAddressId) },
+            where: { userId, id: Number(newAddressId) },
             data: {
                 addressStatusId: 2,
             }
@@ -22,13 +23,13 @@ export async function UpdateAddressAction({ userId, defalutAddressId }: updatype
     //in case have defalutAddressId
     else{
         await prisma.userAddress.update({
-            where:{id:defalutAddressId},
+            where:{userId, id:Number(defalutAddressId)},
             data:{
                 addressStatusId:1
             }
         })
         await prisma.userAddress.update({
-            where:{id:Number(newAddressId)},
+            where:{userId, id:Number(newAddressId)},
             data:{
                 addressStatusId:1
             }

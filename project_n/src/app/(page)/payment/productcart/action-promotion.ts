@@ -1,14 +1,17 @@
 "use server";
 
+import { requireOpenOrder } from "@/app/api/(payment-system)/order";
+import { OrderStatusId } from "@/lib/constants";
 import prisma from "@/lib/prisma/db";
 import { revalidatePath } from "next/cache";
 
 type updatype = {
     orderDetailId: number;
-    userId: number;
 };
 
-export async function AddDiscouteAction({ orderDetailId, userId }: updatype, formdata: FormData) {
+export async function AddDiscouteAction({ orderDetailId }: updatype, formdata: FormData) {
+    const order = await requireOpenOrder(orderDetailId);
+
     const discountCode = formdata.get("discountCode");
     if (discountCode === null || discountCode === "") return { message: "กรุณาใส่โค้ดส่วนลด" };
 
@@ -20,14 +23,14 @@ export async function AddDiscouteAction({ orderDetailId, userId }: updatype, for
 
     // Check if the discount code has been used
     const checkUsed = await prisma.orderDetail.findFirst({
-        where: {  discountId: discount.id, userId: userId },
+        where: {  discountId: discount.id, userId: order.userId },
     });
 
     if (checkUsed) return { message: "คุณได้ใช้โค้ดนี้ไปแล้ว" };
 
     // Apply discount code if doesnt used
     await prisma.orderDetail.update({
-        where: { id: orderDetailId },
+        where: { id: order.id, orderStatusId: OrderStatusId.InProgress },
         data: { discountId: discount.id },
     });
 

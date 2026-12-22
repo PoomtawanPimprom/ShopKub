@@ -1,5 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
-import type { OrderItem } from "@prisma/client";
+import { NextResponse } from "next/server";
+import { Prisma, type OrderItem } from "@prisma/client";
+import { withErrorHandler } from "@/lib/api/routeHandler";
 import {
   AddressStatusId,
   OrderItemStatusId,
@@ -8,6 +9,8 @@ import {
 } from "@/lib/constants";
 import { sendMail } from "@/lib/mailer";
 import prisma from "@/lib/prisma/db";
+import { getAmountDue, requireOpenOrder } from "../order";
+import { SlipError, markMoneySlip, slipMarker, verifySlip } from "../slip";
 
 const LOW_STOCK_THRESHOLD = 5;
 
@@ -29,27 +32,56 @@ function sendToShipAlert(storeEmail: string) {
   });
 }
 
-/** Marks the payment and its order as paid and returns the order's items. */
-async function markOrderAsPaid(
-  orderDetailId: number,
+/**
+ * Marks the payment and its order as paid by the slip and returns the order's
+ * items. Serializable, so that a slip sent twice at once cannot pay twice.
+ */
+function markOrderAsPaid(
+  order: Awaited<ReturnType<typeof requireOpenOrder>>,
   paymentId: number,
+  transRef: string,
   userAddressId?: number
 ): Promise<OrderItem[]> {
-  await prisma.payment.update({
-    where: { id: paymentId },
-    data: { paymentStatusId: PaymentStatusId.Paid },
-  });
-  const orderDetail = await prisma.orderDetail.update({
-    where: { id: orderDetailId },
-    data: { paymentId, orderStatusId: OrderStatusId.Completed },
-  });
-  await prisma.orderItem.updateMany({
-    where: { orderDetailId },
-    data: { orderItemStatusId: OrderItemStatusId.ToShip, userAddressId },
-  });
-  return prisma.orderItem.findMany({
-    where: { orderDetailId: orderDetail.id },
-  });
+  return prisma.$transaction(
+    async (tx) => {
+      const usedSlip = await tx.payment.findFirst({
+        where: {
+          paymentStatusId: PaymentStatusId.Paid,
+          moneySlip: { endsWith: slipMarker(transRef) },
+        },
+        select: { id: true },
+      });
+      if (usedSlip) throw new SlipError("สลิปนี้ถูกใช้ไปแล้ว");
+
+      // Fails when the order changed after its amount was calculated.
+      await tx.orderDetail.update({
+        where: {
+          id: order.id,
+          orderStatusId: OrderStatusId.InProgress,
+          paymentId,
+          transportId: order.transportId,
+          discountId: order.discountId,
+        },
+        data: { orderStatusId: OrderStatusId.Completed },
+      });
+      const payment = await tx.payment.findUniqueOrThrow({
+        where: { id: paymentId },
+      });
+      await tx.payment.update({
+        where: { id: paymentId },
+        data: {
+          paymentStatusId: PaymentStatusId.Paid,
+          moneySlip: markMoneySlip(payment.moneySlip, transRef),
+        },
+      });
+      await tx.orderItem.updateMany({
+        where: { orderDetailId: order.id },
+        data: { orderItemStatusId: OrderItemStatusId.ToShip, userAddressId },
+      });
+      return tx.orderItem.findMany({ where: { orderDetailId: order.id } });
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
+  );
 }
 
 /** Moves the ordered quantity from stock to the product's sales counter. */
@@ -116,39 +148,55 @@ async function alertStoreToShip() {
   await sendToShipAlert(product?.store.user.email!);
 }
 
-export async function PUT(request: NextRequest) {
-  const { paymentId, orderDetailId, userId } = await request.json();
-  try {
-    const defaultAddress = await prisma.userAddress.findFirst({
-      where: { userId, addressStatusId: AddressStatusId.Default },
-    });
-    const orderItems = await markOrderAsPaid(
-      orderDetailId,
-      paymentId,
-      defaultAddress?.id
-    );
-
-    await Promise.all(
-      orderItems.map(async (orderItem) => {
-        const remaining = await deductStock(orderItem);
-        await alertIfLowStock(orderItem.productId, remaining);
-        await alertStoreToShip();
-      })
-    );
-
-    // Purchased products no longer belong in the cart.
-    await prisma.cartItem.deleteMany({
-      where: {
-        userId,
-        productId: { in: orderItems.map((item) => item.productId) },
-      },
-    });
-
-    return NextResponse.json({ message: "ชำระเงินเสร็จสิ้น" }, { status: 200 });
-  } catch (error: any) {
-    console.error(error);
-    const message =
-      error.code === "ECONNRESET" ? "Database connection lost" : error.message;
-    return NextResponse.json({ message }, { status: 500 });
+function paymentErrorResponse(error: any) {
+  if (error instanceof SlipError) {
+    return NextResponse.json({ message: error.message }, { status: 400 });
   }
+  console.error(error);
+  const message =
+    error.code === "ECONNRESET" ? "Database connection lost" : error.message;
+  return NextResponse.json({ message }, { status: 500 });
 }
+
+// Form data: orderDetailId, paymentId (from createPayment) and the slip image (file)
+export const POST = withErrorHandler(async (request) => {
+  const formData = await request.formData();
+  const order = await requireOpenOrder(formData.get("orderDetailId"));
+  const { userId, paymentId } = order;
+  if (!paymentId || paymentId !== Number(formData.get("paymentId"))) {
+    throw new Error("ข้อมูล payment ไม่ครบถ้วน");
+  }
+
+  const transRef = await verifySlip(
+    formData.get("file"),
+    getAmountDue(order),
+    order.createdAt
+  );
+  const defaultAddress = await prisma.userAddress.findFirst({
+    where: { userId, addressStatusId: AddressStatusId.Default },
+  });
+  const orderItems = await markOrderAsPaid(
+    order,
+    paymentId,
+    transRef,
+    defaultAddress?.id
+  );
+
+  await Promise.all(
+    orderItems.map(async (orderItem) => {
+      const remaining = await deductStock(orderItem);
+      await alertIfLowStock(orderItem.productId, remaining);
+      await alertStoreToShip();
+    })
+  );
+
+  // Purchased products no longer belong in the cart.
+  await prisma.cartItem.deleteMany({
+    where: {
+      userId,
+      productId: { in: orderItems.map((item) => item.productId) },
+    },
+  });
+
+  return NextResponse.json({ message: "ชำระเงินเสร็จสิ้น" }, { status: 200 });
+}, paymentErrorResponse);

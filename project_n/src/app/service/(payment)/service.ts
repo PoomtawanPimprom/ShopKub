@@ -8,12 +8,14 @@ export function CreatePayment(data: unknown): Promise<any> {
   return request("POST", "/api/createPayment", "Failed to create payment", data);
 }
 
-export function UpdatePaymentStatusWhenChecked(data: unknown): Promise<any> {
-  return request(
-    "PUT",
+/** Verifies the slip and marks the order as paid. */
+export function UpdatePaymentStatusWhenChecked(
+  formData: unknown
+): Promise<any> {
+  return postForm(
     "/api/checkPayment",
     "Failed to update payment status",
-    data
+    formData
   );
 }
 
@@ -33,8 +35,4 @@ export function CancelOrder(orderDetailId: number): Promise<any> {
     "Failed to cancel order",
     {}
   );
-}
-
-export function verifySlip(formdata: unknown): Promise<any> {
-  return postForm("/api/verifySlip", "Failed to verify slip", formdata);
 }

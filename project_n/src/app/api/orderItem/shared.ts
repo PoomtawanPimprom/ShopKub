@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireSelfOrAdmin } from "@/lib/api/auth";
 import { rethrowAs, withErrorHandler } from "@/lib/api/routeHandler";
 import { OrderItemStatusId, OrderStatusId } from "@/lib/constants";
 import prisma from "@/lib/prisma/db";
@@ -25,6 +26,14 @@ export function withoutEmptyOrders<T extends { OrderItem: unknown[] }>(
 /** PUT handler shared by toReceive and waitToShip (id = orderItemId). */
 export const cancelOrderItem = withErrorHandler<{ id: string }>(
   async (_request, { id }) => {
+    const orderItem = Number(id)
+      ? await prisma.orderItem.findUnique({
+          where: { id: Number(id) },
+          select: { orderDetail: { select: { userId: true } } },
+        })
+      : null;
+    await requireSelfOrAdmin(orderItem?.orderDetail?.userId);
+
     await prisma.orderItem.update({
       where: { id: Number(id) },
       data: { orderItemStatusId: OrderItemStatusId.Cancelled },

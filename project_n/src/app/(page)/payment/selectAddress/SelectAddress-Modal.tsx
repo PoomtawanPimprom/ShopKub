@@ -26,7 +26,6 @@ export default function SelectAddressModal({
 }: Modalprop) {
   const [selectAddress, setSelectAddress] = useState<userAddressInterface>();
   const UpdateAddressActionBindUserId = UpdateAddressAction.bind(null, {
-    userId: user.id,
     defalutAddressId: defalutAddress?.id,
   });
 

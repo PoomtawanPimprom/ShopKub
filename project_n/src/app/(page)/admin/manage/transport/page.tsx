@@ -3,8 +3,10 @@ import prisma from "@/lib/prisma/db";
 import DataTable from "./component/Table";
 import CreateTransportButton from "./component/CreateTransport-Button";
 import AdminSideBar from "../../AdminSideBar";
+import { requireAdminPage } from "../../requireAdminPage";
 
 export default async function ManageTransportPage() {
+  await requireAdminPage();
   const allTransports =
     (await prisma.transport.findMany()) as transportInterface[];
 

@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma/db";
 import StoreSideBar from "../../StoreSideBar";
+import { requireStoreOwnerPage } from "../../requireStoreOwnerPage";
 import { orderItemInterface } from "@/app/interface/orderItemInterface";
 import ProductTable from "../productTable";
 
@@ -8,6 +9,7 @@ export default async function HistorySalePage(props: {
 }) {
   const params = await props.params;
   const storeId = Number(params.id);
+  await requireStoreOwnerPage(storeId);
 
   const historyProduct = await prisma.orderItem.findMany({
     where: { storeId: storeId },

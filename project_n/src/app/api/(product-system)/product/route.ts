@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
+import { requireStoreOwner } from "@/lib/api/auth";
 import { withErrorHandler } from "@/lib/api/routeHandler";
 import prisma from "@/lib/prisma/db";
+import { invalidPrice, isValidPrice } from "./productAccess";
 
 interface InventoryInput {
   quantity: number | string;
@@ -18,6 +20,8 @@ export const GET = withErrorHandler(async () => {
 export const POST = withErrorHandler(async (request) => {
   const { name, description, price, storeID, image, inventory } =
     await request.json();
+  await requireStoreOwner(storeID);
+  if (!isValidPrice(price)) return invalidPrice();
 
   const product = await prisma.product.create({
     data: { name, description, price: Number(price), storeID, image },
