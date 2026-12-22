@@ -1,47 +1,30 @@
-import { Prisma, PrismaClient } from '@prisma/client'
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from "next/server";
+import { withErrorHandler, type RouteContext } from "@/lib/api/routeHandler";
+import prisma from "@/lib/prisma/db";
 
-const prisma = new PrismaClient()
-
-
-export async function GET(request: NextRequest, props: { params: Promise<{ id: string}>}) {
-    const params = await props.params;
-    const userId = Number(params.id);
-    const posts = await prisma.discount.findUnique({ where: { id: userId } });
-    return NextResponse.json(posts)
+export async function GET(
+  _request: NextRequest,
+  { params }: RouteContext<{ id: string }>
+) {
+  const { id } = await params;
+  const discount = await prisma.discount.findUnique({
+    where: { id: Number(id) },
+  });
+  return NextResponse.json(discount);
 }
 
-export async function PUT(request: NextRequest, props: { params: Promise<{ id: string}>}) {
-    const params = await props.params;
-    try {
-        const {
-            name,
-            code,
-            discountAmount,
-            isActive,
-        } = await request.json();
-        const promoId = Number(params.id)
-        const updatePost = await prisma.discount.update({
-            where: { id: promoId }, data: { 
-                name,
-                code,
-                discountAmount,
-                isActive,
-            }
-        });
-        return NextResponse.json(updatePost);
-    } catch (e: any) {
-        return new NextResponse(e instanceof Error ? e.message : String(e), { status: 500 })
-    }
-}
+export const PUT = withErrorHandler<{ id: string }>(async (request, { id }) => {
+  const { name, code, discountAmount, isActive } = await request.json();
+  const discount = await prisma.discount.update({
+    where: { id: Number(id) },
+    data: { name, code, discountAmount, isActive },
+  });
+  return NextResponse.json(discount);
+});
 
-export async function DELETE(request: NextRequest, props: { params: Promise<{ id: string}>}) {
-    const params = await props.params;
-    try {
-        const promoID = Number(params.id);
-        await prisma.discount.delete({ where: { id: promoID } });
-        return new NextResponse("Promotion delete successfully", { status: 201 });
-    } catch (e: any) {
-        return new NextResponse(e instanceof Error ? e.message : String(e), { status: 500 })
-    }
-}
+export const DELETE = withErrorHandler<{ id: string }>(
+  async (_request, { id }) => {
+    await prisma.discount.delete({ where: { id: Number(id) } });
+    return new NextResponse("Promotion delete successfully", { status: 201 });
+  }
+);

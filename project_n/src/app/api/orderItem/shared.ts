@@ -1,0 +1,38 @@
+import { NextResponse } from "next/server";
+import { rethrowAs, withErrorHandler } from "@/lib/api/routeHandler";
+import { OrderItemStatusId, OrderStatusId } from "@/lib/constants";
+import prisma from "@/lib/prisma/db";
+
+/** Every orderItem route reports its failures with this same message. */
+export const fetchFailed = rethrowAs("Failed to fetch user address");
+
+/** Ids of the user's orders that have been paid. */
+export async function findPaidOrderIds(userId: number): Promise<number[]> {
+  const orders = await prisma.orderDetail.findMany({
+    where: { userId, orderStatusId: OrderStatusId.Completed },
+    select: { id: true },
+  });
+  return orders.map((order) => order.id);
+}
+
+/** Drops the orders whose filtered OrderItem relation came back empty. */
+export function withoutEmptyOrders<T extends { OrderItem: unknown[] }>(
+  orders: T[]
+): T[] {
+  return orders.filter((order) => order.OrderItem.length > 0);
+}
+
+/** PUT handler shared by toReceive and waitToShip (id = orderItemId). */
+export const cancelOrderItem = withErrorHandler<{ id: string }>(
+  async (_request, { id }) => {
+    await prisma.orderItem.update({
+      where: { id: Number(id) },
+      data: { orderItemStatusId: OrderItemStatusId.Cancelled },
+    });
+    return NextResponse.json(
+      { message: "update successfully" },
+      { status: 200 }
+    );
+  },
+  fetchFailed
+);

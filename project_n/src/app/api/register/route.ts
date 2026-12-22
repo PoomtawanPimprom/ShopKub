@@ -1,46 +1,21 @@
-import prisma from '@/lib/prisma/db';
-import { Prisma, PrismaClient } from '@prisma/client'
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import bcrypt from "bcrypt";
-import { generateKey } from '@/lib/utils';
-import nodemailer from 'nodemailer'
+import { jsonError } from "@/lib/api/routeHandler";
+import { sendMail } from "@/lib/mailer";
+import prisma from "@/lib/prisma/db";
 
-export async function POST(req: NextRequest) {
-    const url = 'https://firebasestorage.googleapis.com/v0/b/project-n-eff9b.firebasestorage.app/o/user-profile.png?alt=media&token=30d9c36c-1638-42d5-82e7-fbd9e6f3e438'
-    const { username, email, password } = await req.json();
+const DEFAULT_PROFILE_URL =
+  "https://firebasestorage.googleapis.com/v0/b/project-n-eff9b.firebasestorage.app/o/user-profile.png?alt=media&token=30d9c36c-1638-42d5-82e7-fbd9e6f3e438";
 
-    if (!username && !email && !password) {
-        return NextResponse.json({ success: false, message: 'โปรดกรอกข้อมูลให้ครบถ้วน' }, { status: 400 });
-    }
-    try {
-        const hashpassword = bcrypt.hashSync(password, 10);
+const registerFailed = jsonError((message) => ({ success: false, message }));
 
-        await prisma.user.create({
-            data: {
-                name: username,
-                username,
-                email,
-                password: hashpassword,
-                profile: url,
-            }
-        })
-
-        // ตั้งค่า email transporter
-        const transporter = nodemailer.createTransport({
-            service: "Gmail",
-            auth: {
-                user: process.env.EMAIL_USER,
-                pass: process.env.EMAIL_PASSWORD
-            },
-
-        });
-
-        // ส่งอีเมลต้อนรับ
-        await transporter.sendMail({
-            from: process.env.EMAIL_FROM,
-            to: email,
-            subject: 'ยินดีต้อนรับสู่ SHOPKUB 🎉',
-            html: `
+function sendWelcomeEmail(email: string) {
+  return sendMail({
+    from: process.env.EMAIL_FROM,
+    to: email,
+    subject: "ยินดีต้อนรับสู่ SHOPKUB 🎉",
+    html: `
       <h2>ยินดีต้อนรับสู่ SHOPKUB 🎉</h2>
       <p>ขอบคุณที่สมัครสมาชิก! คุณสามารถเริ่มต้นช้อปปิ้งและเพลิดเพลินไปกับข้อเสนอสุดพิเศษของเราได้แล้ว</p>
       <p>📦 สินค้าหลากหลาย รอคุณอยู่!<br>
@@ -52,17 +27,46 @@ export async function POST(req: NextRequest) {
         ไปที่หน้าแรก
       </a>
       <p>ขอให้สนุกกับการช้อปปิ้ง! 🛍️</p>
-      <p>ทีมงาน SHOPKUB</p>`});
-
-        return NextResponse.json({ success: true, message: 'สมัครสมาชิกสำเร็จ' }, { status: 200 });
-    } catch (error: any) {
-        if (error instanceof Prisma.PrismaClientKnownRequestError) {
-            if (error.code === 'P2002') {
-                return NextResponse.json({ success: false, message: 'Username หรือ email ถูกใช้แล้ว' }, { status: 400 });
-            }
-        }
-        console.log(error.message)
-        return NextResponse.json({ success: false, message: error.message }, { status: 500 });
-    }
+      <p>ทีมงาน SHOPKUB</p>`,
+  });
 }
 
+export async function POST(request: NextRequest) {
+  const { username, email, password } = await request.json();
+
+  if (!username && !email && !password) {
+    return NextResponse.json(
+      { success: false, message: "โปรดกรอกข้อมูลให้ครบถ้วน" },
+      { status: 400 }
+    );
+  }
+
+  try {
+    await prisma.user.create({
+      data: {
+        name: username,
+        username,
+        email,
+        password: bcrypt.hashSync(password, 10),
+        profile: DEFAULT_PROFILE_URL,
+      },
+    });
+    await sendWelcomeEmail(email);
+
+    return NextResponse.json(
+      { success: true, message: "สมัครสมาชิกสำเร็จ" },
+      { status: 200 }
+    );
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      return NextResponse.json(
+        { success: false, message: "Username หรือ email ถูกใช้แล้ว" },
+        { status: 400 }
+      );
+    }
+    return registerFailed(error);
+  }
+}

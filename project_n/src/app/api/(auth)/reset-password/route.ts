@@ -1,41 +1,27 @@
-import { NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
-import { hash } from 'bcryptjs'
+import { NextResponse } from "next/server";
+import { hash } from "bcryptjs";
+import { jsonError, withErrorHandler } from "@/lib/api/routeHandler";
+import prisma from "@/lib/prisma/db";
 
-const prisma = new PrismaClient()
+export const POST = withErrorHandler(async (request) => {
+  const { token, newPassword } = await request.json();
 
-export async function POST(request: NextRequest) {
-  try {
-    const { token, newPassword } = await request.json()
-
-    const user = await prisma.user.findUnique({
-      where: { resetToken: token }
-    })
-
-    if (!user || !user.resetTokenExp || user.resetTokenExp < new Date()) {
-      return NextResponse.json(
-        { error: 'ตรวจไม่พบ token หรือ token หมดอายุ' },
-        { status: 400 }
-      )
-    }
-
-    const hashedPassword = await hash(newPassword, 10)
-
-    await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        password: hashedPassword,
-        resetToken: null,
-        resetTokenExp: null
-      }
-    })
-
-    return NextResponse.json({ message: 'Password updated successfully' })
-  } catch (error) {
-    console.error('Reset password error:', error)
+  const user = await prisma.user.findUnique({ where: { resetToken: token } });
+  if (!user?.resetTokenExp || user.resetTokenExp < new Date()) {
     return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    )
+      { error: "ตรวจไม่พบ token หรือ token หมดอายุ" },
+      { status: 400 }
+    );
   }
-}
+
+  await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      password: await hash(newPassword, 10),
+      resetToken: null,
+      resetTokenExp: null,
+    },
+  });
+
+  return NextResponse.json({ message: "Password updated successfully" });
+}, jsonError({ error: "Internal server error" }));

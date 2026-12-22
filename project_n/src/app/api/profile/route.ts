@@ -1,69 +1,29 @@
-import { Prisma, PrismaClient } from '@prisma/client'
-import { NextRequest, NextResponse } from 'next/server';
-
-const prisma = new PrismaClient()
+import { NextResponse } from "next/server";
+import { describeRequestError } from "@/lib/api/requestError";
+import { withErrorHandler } from "@/lib/api/routeHandler";
+import prisma from "@/lib/prisma/db";
+import { toUserData } from "./userData";
 
 export async function GET() {
-    const posts = await prisma.user.findMany();
-    return NextResponse.json(posts)
+  const users = await prisma.user.findMany();
+  return NextResponse.json(users);
 }
 
-export async function POST(request: NextRequest) {
-    try { 
-        const {
-            name,
-            username,
-            password,
-            email,
-            mobile,
-            birthdate,
-            profile,
-            saler,
-            resetToken,
-            resetTokenExp,
-            genderId,
-            roleId,
-            userStatusId,
-        } = await request.json();
-
-        await prisma.user.create({
-            data: {
-                name:username,
-                username,
-                password,
-                email,
-                mobile,
-                birthdate: new Date(birthdate),
-                profile,
-                saler,
-                resetToken,
-                resetTokenExp,
-                genderId,
-                roleId,
-                userStatusId,
-            }
-        });
-        return new NextResponse("User created successfully", { status: 201 });
-    } catch (e: any) {
-        console.error(e);
-        if (e instanceof Prisma.PrismaClientKnownRequestError) {
-            switch (e.code) {
-                case 'P2002':
-                    return new NextResponse("Duplicate field value violates unique constraint", { status: 404});
-                default:
-                    return new NextResponse(`Database error: ${e.message}`, { status: 500});
-            }
-        } else if (e instanceof Prisma.PrismaClientUnknownRequestError) {
-            return new NextResponse("Unknown database error occurred", { status: 500 });
-        } else if (e instanceof Prisma.PrismaClientValidationError) {
-            return new NextResponse(`Validation error: ${e.message}`, { status: 422 });
-        } else if (e instanceof SyntaxError) {
-            return new NextResponse("Invalid JSON payload", { status: 400 });
-        } else if (e instanceof TypeError) {
-            return new NextResponse("Missing or invalid fields", { status: 422 });
-        } else {
-            return new NextResponse("Internal server error", { status: 500 });
-        }
-    }
-}
-
+export const POST = withErrorHandler(
+  async (request) => {
+    const userData = toUserData(await request.json());
+    // The display name starts out as the username.
+    await prisma.user.create({
+      data: { ...userData, name: userData.username },
+    });
+    return new NextResponse("User created successfully", { status: 201 });
+  },
+  (error) => {
+    console.error(error);
+    const { status, message } = describeRequestError(error, 404) ?? {
+      status: 500,
+      message: "Internal server error",
+    };
+    return new NextResponse(message, { status });
+  }
+);

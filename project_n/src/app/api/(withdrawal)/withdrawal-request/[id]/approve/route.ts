@@ -1,87 +1,66 @@
 import { NextRequest, NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
+import { jsonError, type RouteContext } from "@/lib/api/routeHandler";
+import { WithdrawalStatusId, WithdrawnState } from "@/lib/constants";
+import prisma from "@/lib/prisma/db";
 
-const prisma = new PrismaClient();
-// approve or reject
-export async function PUT(
-  req: NextRequest,
-  {
-    params,
-  }: {
-    params: Promise<{ id: string }>;
-  }
+const approvalFailed = jsonError({ success: false, error: "Approval failed" });
+
+const storeSummary = { store: { select: { id: true, name: true } } } as const;
+
+async function approveRequest(requestId: number, approvedById: number) {
+  const { store } = await prisma.withdrawalRequest.update({
+    select: storeSummary,
+    where: { id: requestId },
+    data: {
+      statusId: WithdrawalStatusId.Approved,
+      approvedById,
+      approvedAt: new Date(),
+    },
+  });
+  await prisma.orderItem.updateMany({
+    data: { Already_withdrawn: WithdrawnState.Withdrawn },
+    where: { storeId: store.id },
+  });
+  return `ทำการอนุมัติการเบิกเงินของร้านค้า ${store.name} เรียบร้อย\n        `;
+}
+
+async function rejectRequest(
+  requestId: number,
+  approvedById: number,
+  message?: string
 ) {
-  // const requestId  = Number(params.id);
-  const { id } = await params;
-  const requestId = Number(id);
-  const { approvedById,message } = await req.json();
-  const searchparams = req.nextUrl.searchParams;
-  const status = searchparams.get("status") || "";
+  const { store } = await prisma.withdrawalRequest.update({
+    select: storeSummary,
+    where: { id: requestId },
+    data: {
+      statusId: WithdrawalStatusId.Rejected,
+      approvedById,
+      approvedAt: new Date(),
+      message,
+    },
+  });
+  await prisma.orderItem.updateMany({
+    data: { Already_withdrawn: WithdrawnState.NotWithdrawn },
+    where: { storeId: store.id, Already_withdrawn: WithdrawnState.Requested },
+  });
+  return `ทำการยกเลิกการเบิกเงินของร้านค้า ${store.name} เรียบร้อย\n        `;
+}
+
+// ?status=update approves the request, any other value rejects it
+export async function PUT(
+  request: NextRequest,
+  { params }: RouteContext<{ id: string }>
+) {
+  const requestId = Number((await params).id);
+  const { approvedById, message } = await request.json();
+  const isApproval = request.nextUrl.searchParams.get("status") === "update";
+
   try {
-    if (status === `update`) {
-      const data = await prisma.withdrawalRequest.update({
-        select: {
-          store: {
-            select: {
-              id: true,
-              name: true,
-            },
-          },
-        },
-        where: { id: requestId },
-        data: {
-          statusId: 2, // สมมติว่า "2" คือ approved
-          approvedById,
-          approvedAt: new Date(),
-        },
-      });
-
-      await prisma.orderItem.updateMany({
-        data: { Already_withdrawn: 2 },
-        where: { storeId: data.store.id },
-      });
-
-      return NextResponse.json({
-        success: true,
-        message: `ทำการอนุมัติการเบิกเงินของร้านค้า ${data.store.name} เรียบร้อย
-        `,
-      });
-    } else {
-      const data = await prisma.withdrawalRequest.update({
-        select: {
-          store: {
-            select: {
-              id: true,
-              name: true,
-            },
-          },
-        },
-        where: { id: requestId },
-        data: {
-          statusId: 3, // สมมติว่า "3" คือ rejected
-          approvedById,
-          approvedAt: new Date(),
-          message:message
-        },
-      });
-      await prisma.orderItem.updateMany({
-        data: { Already_withdrawn: 0 },
-        where: { 
-          storeId: data.store.id,
-          Already_withdrawn:1
-         },
-      });
-      return NextResponse.json({
-        success: true,
-        message: `ทำการยกเลิกการเบิกเงินของร้านค้า ${data.store.name} เรียบร้อย
-        `,
-      });
-    }
-  } catch (err) {
-    console.error(err);
-    return NextResponse.json(
-      { success: false, error: "Approval failed" },
-      { status: 500 }
-    );
+    const resultMessage = isApproval
+      ? await approveRequest(requestId, approvedById)
+      : await rejectRequest(requestId, approvedById, message);
+    return NextResponse.json({ success: true, message: resultMessage });
+  } catch (error) {
+    return approvalFailed(error);
   }
 }

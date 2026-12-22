@@ -1,18 +1,13 @@
-import { Prisma, PrismaClient } from "@prisma/client";
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
+import { withErrorHandler } from "@/lib/api/routeHandler";
+import prisma from "@/lib/prisma/db";
 
-const prisma = new PrismaClient();
-
-export async function DELETE(req:NextRequest, props:{params: Promise<{id:number}>}) {
-    const params = await props.params;
-    const id = Number(params.id)
-    try{
-        await prisma.transport.delete({
-            where:{id}
-        })
-     return NextResponse.json({message: "delete transport successfuly"}, { status: 200 });
-    } catch (error: any) {
-        console.error(error.message)
-        return new NextResponse(error instanceof Error ? error.message : String(error), { status: 500 })
-    }
-}
+export const DELETE = withErrorHandler<{ id: string }>(
+  async (_request, { id }) => {
+    await prisma.transport.delete({ where: { id: Number(id) } });
+    return NextResponse.json(
+      { message: "delete transport successfuly" },
+      { status: 200 }
+    );
+  }
+);

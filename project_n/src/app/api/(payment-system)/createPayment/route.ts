@@ -1,48 +1,32 @@
-import { PrismaClient } from "@prisma/client";
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
+import { jsonError, withErrorHandler } from "@/lib/api/routeHandler";
+import { AddressStatusId, PaymentStatusId } from "@/lib/constants";
+import prisma from "@/lib/prisma/db";
 
-const prisma = new PrismaClient();
+export const POST = withErrorHandler(async (request) => {
+  const { orderId, amount, moneySlip } = await request.json();
 
-//create
-export async function POST(request: NextRequest) {
-  try {
-    const { orderId, amount, moneySlip } = await request.json();
-    // check have default address
-    const order = await prisma.orderItem.findFirst({
-      select: {
-        orderDetail: { select: { userId: true } },
-      },
-      where: { orderDetailId: orderId },
-    });
-    const userAddress = await prisma.userAddress.findFirst({
-      where: {
-        userId: order?.orderDetail?.userId,
-        addressStatusId: 2,
-      },
-    });
-    if (userAddress === null) {
-      throw new Error("โปรดเลือกที่ต้องการจัดส่งสินค้า");
-    }
-
-    // if have default address
-    await prisma.orderDetail.update({
-      where: { id: orderId },
-      data: { total: amount },
-    });
-
-    const payment = await prisma.payment.create({
-      data: {
-        paymentStatusId: 1, // 1 = Pending, can be updated later
-        moneySlip: moneySlip,
-      },
-    });
-    return NextResponse.json({ payment }, { status: 200 });
-  } catch (error: any) {
-    console.error(error.message);
-
-    return NextResponse.json(
-      { message: error instanceof Error ? error.message : String(error) },
-      { status: 500 }
-    );
+  const order = await prisma.orderItem.findFirst({
+    select: { orderDetail: { select: { userId: true } } },
+    where: { orderDetailId: orderId },
+  });
+  const defaultAddress = await prisma.userAddress.findFirst({
+    where: {
+      userId: order?.orderDetail?.userId,
+      addressStatusId: AddressStatusId.Default,
+    },
+  });
+  if (defaultAddress === null) {
+    throw new Error("โปรดเลือกที่ต้องการจัดส่งสินค้า");
   }
-}
+
+  await prisma.orderDetail.update({
+    where: { id: orderId },
+    data: { total: amount },
+  });
+  const payment = await prisma.payment.create({
+    data: { paymentStatusId: PaymentStatusId.Unpaid, moneySlip },
+  });
+
+  return NextResponse.json({ payment }, { status: 200 });
+}, jsonError((message) => ({ message })));

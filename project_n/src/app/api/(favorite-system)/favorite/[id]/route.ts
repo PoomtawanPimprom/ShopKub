@@ -1,55 +1,39 @@
-import { PrismaClient } from '@prisma/client'
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
+import { textError, withErrorHandler } from "@/lib/api/routeHandler";
+import prisma from "@/lib/prisma/db";
 
-const prisma = new PrismaClient()
+// All favorites of a user (id = userId)
+export const GET = withErrorHandler<{ id: string }>(async (_request, { id }) => {
+  const favorites = await prisma.favorite.findMany({
+    where: { userId: Number(id) },
+    include: {
+      product: {
+        select: {
+          name: true,
+          image: true,
+          price: true,
+          store: { select: { name: true } },
+        },
+      },
+    },
+  });
+  return NextResponse.json(favorites);
+});
 
-
-//getAllFavoriteByUserID
-export async function GET(request: NextRequest, props: { params: Promise<{ id: string }> }) {
-    const params = await props.params;
-    try {
-        const userId = Number(params.id)
-        if (userId === null || "") {
-            return NextResponse.json("invalid user", { status: 404 })
-        }
-        const data = await prisma.favorite.findMany({
-            where: { userId: userId },
-            include: { 
-                product: { 
-                    select: { 
-                        name: true,
-                        image: true,
-                        price: true,
-                        store:{
-                            select:{
-                                name: true,
-                            }
-                        }
-                    },
-                    
-                } 
-            }
-        })
-        return NextResponse.json(data);
-    } catch (error: any) {
-        console.error(error.message)
-        return new NextResponse(error instanceof Error ? error.message : String(error), { status: 500 })
+// id = favoriteId
+export const DELETE = withErrorHandler<{ id: string }>(
+  async (_request, { id }) => {
+    await prisma.favorite.delete({ where: { id: Number(id) } });
+    return NextResponse.json({ message: "ลบสำสิ้น" }, { status: 200 });
+  },
+  (error) => {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2025"
+    ) {
+      return new NextResponse("favoriteID not found", { status: 400 });
     }
-}
-
-//deleteByFavoriteID
-export async function DELETE(request: NextRequest, props: { params: Promise<{ id: string }> }) {
-    const params = await props.params;
-    const favoriteID = Number(params.id)
-    try {
-        const data = await prisma.favorite.delete({ where: { id: favoriteID } })
-        return NextResponse.json({message:"ลบสำสิ้น"}, { status: 200 })
-    } catch (error: any) {
-        console.error(error.message)
-        if (error.code === "P2025") {
-            return new NextResponse("favoriteID not found", { status: 400 });
-        }
-
-        return new NextResponse(error instanceof Error ? error.message : String(error), { status: 500 })
-    }
-}
+    return textError(error);
+  }
+);

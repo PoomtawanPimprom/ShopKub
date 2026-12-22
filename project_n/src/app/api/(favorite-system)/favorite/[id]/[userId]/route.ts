@@ -1,21 +1,13 @@
-import { PrismaClient } from '@prisma/client'
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from "next/server";
+import { withErrorHandler } from "@/lib/api/routeHandler";
+import prisma from "@/lib/prisma/db";
 
-const prisma = new PrismaClient()
-
-//getRavoriteByProductIdandUserId
-export async function GET(
-    request: NextRequest,
-    props: { params: Promise<{ id: string, userId: string }> }
-) {
-    const params = await props.params;
-    const productId = Number(params.id)
-    const userId = Number(params.userId)
-    try {
-        const data = await prisma.favorite.findFirst({ where: { userId: userId, productId: productId } })
-        return NextResponse.json(data, { status: 200})
-    } catch (error: any) {
-        console.error(error.message)
-        return new NextResponse(error instanceof Error ? error.message : String(error), { status: 500 })
-    }
-}
+// A user's favorite entry for one product (id = productId)
+export const GET = withErrorHandler<{ id: string; userId: string }>(
+  async (_request, { id, userId }) => {
+    const favorite = await prisma.favorite.findFirst({
+      where: { userId: Number(userId), productId: Number(id) },
+    });
+    return NextResponse.json(favorite, { status: 200 });
+  }
+);
