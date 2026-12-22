@@ -1,9 +1,6 @@
-export async function getUsedDiscount(){
-    const res = await fetch(`/api/useddiscount`, {
-        method: 'GET',
-        headers: {
-            "Content-Type": "application/json"
-        }
-    });
-    return res.json();
+import { fetchJson } from "../request";
+
+export async function getUsedDiscount() {
+  const res = await fetchJson("GET", "/api/useddiscount");
+  return res.json();
 }

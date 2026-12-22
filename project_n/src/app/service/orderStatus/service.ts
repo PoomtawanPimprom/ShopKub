@@ -1,15 +1,9 @@
-import axios from 'axios';
+import { request } from "../request";
 
-const API_URL = '/api/orderStatus';
-
-// GET /api/orderStatus
-export async function GetAllOrderStatus(): Promise<any> {
-    try {
-        const res = await axios.get(API_URL, {
-            headers: { 'Content-Type': 'application/json' },
-        });
-        return res.data;
-    } catch (error: any) {
-        throw new Error(error.response?.data?.message || 'ไม่สามารถดึงข้อมูลสถานะคำสั่งซื้อได้');
-    }
+export function GetAllOrderStatus(): Promise<any> {
+  return request(
+    "GET",
+    "/api/orderStatus",
+    "ไม่สามารถดึงข้อมูลสถานะคำสั่งซื้อได้"
+  );
 }

@@ -1,79 +1,29 @@
-import axios from "axios";
+import { request } from "../request";
 
-const path = `/api/withdrawal-bookBank`;
+const API_URL = "/api/withdrawal-bookBank";
+const SERVER_ERROR = "เกิดข้อผิดพลาดจากเซิฟเวอร์";
 
-export async function createBookBank(data: any) {
-  try {
-    const res = await axios.post(`${path}`, data, {
-      headers: {
-        "Content-Type": "application/json",
-      },
-    });
-    return res.data;
-  } catch (error: any) {
-    throw new Error(
-      error.response?.data?.message || "เกิดข้อผิดพลาดจากเซิฟเวอร์"
-    );
-  }
+export function createBookBank(data: unknown) {
+  return request("POST", API_URL, SERVER_ERROR, data);
 }
 
-export async function getAllBookBankByUserId(userId: number) {
-  try {
-    const res = await axios.get(`${path}/${userId}`, {
-      headers: {
-        "Content-Type": "application/json",
-      },
-    });
-    return res.data;
-  } catch (error: any) {
-    throw new Error(
-      error.response?.data?.message || "เกิดข้อผิดพลาดจากเซิฟเวอร์"
-    );
-  }
+export function getAllBookBankByUserId(userId: number) {
+  return request("GET", `${API_URL}/${userId}`, SERVER_ERROR);
 }
 
-export async function updateBookBankById(bookBankId: number, data: any) {
-  try {
-    const res = await axios.put(`${path}/${bookBankId}`, data, {
-      headers: { "Content-Type": "application/json" },
-    });
-    return res.data;
-  } catch (error: any) {
-    throw new Error(
-      error.response?.data?.message || "เกิดข้อผิดพลาดจากเซิฟเวอร์"
-    );
-  }
+export function updateBookBankById(bookBankId: number, data: unknown) {
+  return request("PUT", `${API_URL}/${bookBankId}`, SERVER_ERROR, data);
 }
 
-export async function deleteBookBankById(bookBankId: number) {
-  try {
-    const res = await axios.delete(`${path}/${bookBankId}`, {
-      headers: { "Content-Type": "application/json" },
-    });
-    return res.data;
-  } catch (error: any) {
-    throw new Error(
-      error.response?.data?.message || "เกิดข้อผิดพลาดจากเซิฟเวอร์"
-    );
-  }
+export function deleteBookBankById(bookBankId: number) {
+  return request("DELETE", `${API_URL}/${bookBankId}`, SERVER_ERROR);
 }
 
-export async function updateDefaultBookBank(
+export function updateDefaultBookBank(
   bookBankId: string | number,
   newbookBankId: string | number
 ) {
-  try {
-    const res = await axios.put(
-      `/api/bookBankType/${bookBankId}`,
-      { new_id: newbookBankId },
-      {
-        headers: { "Content-Type": "application/json" },
-      }
-    );
-    return res.data;
-  } catch (error: any) {
-    throw new Error(
-      error.response?.data?.message || "เกิดข้อผิดพลาดจากเซิฟเวอร์"
-    );
-  }
+  return request("PUT", `/api/bookBankType/${bookBankId}`, SERVER_ERROR, {
+    new_id: newbookBankId,
+  });
 }

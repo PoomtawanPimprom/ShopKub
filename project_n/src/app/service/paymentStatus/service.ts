@@ -1,11 +1,6 @@
-const API_URL = '/api/paymentStatus'
+import { fetchJson } from "../request";
 
 export async function GetAllPaymentStatus() {
-    const res = await fetch(`${API_URL}`,
-        {
-            method: 'GET',
-            headers: { 'Content-Type': 'application/json' }
-        }
-    )
-    return res.json()
+  const res = await fetchJson("GET", "/api/paymentStatus");
+  return res.json();
 }

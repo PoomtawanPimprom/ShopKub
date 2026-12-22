@@ -1,85 +1,46 @@
-import axios from "axios";
+import { request } from "../request";
 
-// POST /api/store
-export async function CreateStore(data: any): Promise<any> {
-    try {
-        const res = await axios.post("/api/store", data, {
-            headers: {
-                "Content-Type": "application/json",
-            },
-        });
-        return res.data;
-    } catch (error: any) {
-        throw new Error(error.response?.data?.message || "เกิดข้อผิดพลาดในการสร้างร้านค้า");
-    }
+const API_URL = "/api/store";
+
+export function CreateStore(data: unknown): Promise<any> {
+  return request("POST", API_URL, "เกิดข้อผิดพลาดในการสร้างร้านค้า", data);
 }
 
-// GET /api/store/${storeID}
-export async function getStoreByID(storeID: number): Promise<any> {
-    try {
-        const res = await axios.get(`/api/store/${storeID}`, {
-            headers: {
-                "Content-Type": "application/json"
-            },
-        });
-        return res.data;
-    } catch (error: any) {
-        throw new Error(error.response?.data?.message || "ไม่สามารถดึงข้อมูลร้านค้าได้");
-    }
+export function getStoreByID(storeID: number): Promise<any> {
+  return request("GET", `${API_URL}/${storeID}`, "ไม่สามารถดึงข้อมูลร้านค้าได้");
 }
 
-// PUT /api/store/${storeID}
-export async function updateStoreById(storeID: number, data: any): Promise<any> {
-    try {
-        const res = await axios.put(`/api/store/${storeID}`, data, {
-            headers: {
-                "Content-Type": "application/json",
-            },
-        });
-        return res.data;
-    } catch (error: any) {
-        throw new Error(error.response?.data?.message || "เกิดข้อผิดพลาดในการอัปเดตร้านค้า");
-    }
+export function updateStoreById(storeID: number, data: unknown): Promise<any> {
+  return request(
+    "PUT",
+    `${API_URL}/${storeID}`,
+    "เกิดข้อผิดพลาดในการอัปเดตร้านค้า",
+    data
+  );
 }
 
-// DELETE /api/store/${storeID}
-export async function deleteListById(storeID: number): Promise<any> {
-    try {
-        const res = await axios.delete(`/api/store/${storeID}`, {
-            headers: {
-                "Content-Type": "application/json",
-            },
-        });
-        return res.data;
-    } catch (error: any) {
-        throw new Error(error.response?.data?.message || "เกิดข้อผิดพลาดในการลบร้านค้า");
-    }
+export function deleteListById(storeID: number): Promise<any> {
+  return request(
+    "DELETE",
+    `${API_URL}/${storeID}`,
+    "เกิดข้อผิดพลาดในการลบร้านค้า"
+  );
 }
 
-// GET /api/checkStore/${userId}
-export async function checkUserCreatedStore(userId: number): Promise<any> {
-    try {
-        const res = await axios.get(`/api/checkStore/${userId}`, {
-            headers: {
-                "Content-Type": "application/json"
-            },
-        });
-        return res.data;
-    } catch (error: any) {
-        throw new Error(error.response?.data?.message || "ไม่สามารถตรวจสอบร้านค้าของผู้ใช้ได้");
-    }
+export function checkUserCreatedStore(userId: number): Promise<any> {
+  return request(
+    "GET",
+    `/api/checkStore/${userId}`,
+    "ไม่สามารถตรวจสอบร้านค้าของผู้ใช้ได้"
+  );
 }
 
-// GET /api/store/${storeID}/dashboard
-export async function getInfomationForDashboardByStoreID(storeID: number): Promise<any> {
-    try {
-        const res = await axios.get(`/api/store/${storeID}/dashboard`, {
-            headers: {
-                "Content-Type": "application/json"
-            },
-        });
-        return res.data;
-    } catch (error: any) {
-        throw new Error(error.response?.data?.message || "ไม่สามารถดึงข้อมูล Dashboard ของร้านค้าได้");
-    }
+export function getInfomationForDashboardByStoreID(
+  storeID: number
+): Promise<any> {
+  return request(
+    "GET",
+    `${API_URL}/${storeID}/dashboard`,
+    "ไม่สามารถดึงข้อมูล Dashboard ของร้านค้าได้"
+  );
 }
