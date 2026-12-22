@@ -87,7 +87,11 @@ function Profile() {
 
     const fetchUserData = async () => {
         const res = await getUserById(Number(session?.user.id));
-        setUserData(res);
+        // JSON has no dates: the birthdate arrives as text.
+        setUserData({
+            ...res,
+            birthdate: res.birthdate ? new Date(res.birthdate) : undefined,
+        });
         setUser(res)
     }
 
@@ -201,7 +205,7 @@ function Profile() {
                                 onChange={(e) => {
                                     setUserData((prevData) => ({
                                         ...prevData,
-                                        birthdate: new Date(e.target.value),
+                                        birthdate: e.target.value ? new Date(e.target.value) : undefined,
                                     }));
                                 }}
                                 className={`w-full sm:w-1/2 md:w-1/3 lg:w-1/4 px-3 py-2 border rounded-md shadow-sm  dark:text-white

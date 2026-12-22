@@ -25,9 +25,6 @@ export default function SelectAddressModal({
   fetchAddressData,
 }: Modalprop) {
   const [selectAddress, setSelectAddress] = useState<userAddressInterface>();
-  const UpdateAddressActionBindUserId = UpdateAddressAction.bind(null, {
-    defalutAddressId: defalutAddress?.id,
-  });
 
   const concatAddress = (address: userAddressInterface) => {
     return `${address.houseNo}, ม.${address.moo}, ต.${address.subDistrict}, อ.${address.district}, จ.${address.province}, ${address.postalCode}`;
@@ -42,7 +39,7 @@ export default function SelectAddressModal({
   return (
     <Modal open={open} onClose={onClose}>
       <div className="flex flex-col w-64 sm:w-96 ">
-        <form action={UpdateAddressActionBindUserId} className="space-y-2">
+        <form action={UpdateAddressAction} className="space-y-2">
           <div className="flex font-bold text-xl">
             <p>ที่อยู่ของฉัน</p>
           </div>

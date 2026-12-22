@@ -1,41 +1,23 @@
 "use server"
 
 import { requireUser } from "@/lib/api/auth";
+import { AddressStatusId } from "@/lib/constants";
 import prisma from "@/lib/prisma/db";
 import { revalidatePath } from "next/cache";
 
-type updatype = {
-    defalutAddressId?: number
-}
-
-export async function UpdateAddressAction({ defalutAddressId }: updatype, formdata: FormData) {
+/** Makes the chosen address the user's default, in place of the current one. */
+export async function UpdateAddressAction(formdata: FormData) {
     const { id: userId } = await requireUser();
-    const newAddressId = formdata.get('address');
-    //in case doesn't have defalutAddressId
-    if (!defalutAddressId) {
-        await prisma.userAddress.update({
-            where: { userId, id: Number(newAddressId) },
-            data: {
-                addressStatusId: 2,
-            }
-        })
-    }
-    //in case have defalutAddressId
-    else{
-        await prisma.userAddress.update({
-            where:{userId, id:Number(defalutAddressId)},
-            data:{
-                addressStatusId:1
-            }
-        })
-        await prisma.userAddress.update({
-            where:{userId, id:Number(newAddressId)},
-            data:{
-                addressStatusId:1
-            }
-        })
-    }
+    const newAddressId = Number(formdata.get('address'));
+    await prisma.$transaction(async (tx) => {
+        await tx.userAddress.updateMany({
+            where: { userId, addressStatusId: AddressStatusId.Default },
+            data: { addressStatusId: AddressStatusId.Normal },
+        });
+        await tx.userAddress.update({
+            where: { userId, id: newAddressId },
+            data: { addressStatusId: AddressStatusId.Default },
+        });
+    });
     revalidatePath(`/payment`)
-    return
 }
-

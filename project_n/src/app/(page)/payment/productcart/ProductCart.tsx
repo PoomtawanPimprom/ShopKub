@@ -1,4 +1,5 @@
 "use client";
+import { getUnitPrice } from "@/lib/orderPrice";
 import { DollarSign } from "lucide-react";
 import React, { useState } from "react";
 import ChangeShipperModal from "./ChangeShipper-Modal";
@@ -68,7 +69,7 @@ export default function ProductCart({
                     {item.product?.name}
                   </h3>
                   <p className="text-gray-600">
-                    ราคาต่อชิ้น: ${item.product?.price}
+                    ราคาต่อชิ้น: ${getUnitPrice(item)}
                   </p>
                   <p className="text-gray-600">จำนวน: {item.quantity}</p>
                 </div>
@@ -167,7 +168,7 @@ export default function ProductCart({
               <span>ราคาสินค้ารวม</span>
               <span>
                 {orderItems.reduce((sum, item) => {
-                  return sum + item.quantity * item.product!.price;
+                  return sum + item.quantity * getUnitPrice(item);
                 }, 0)}{" "}
                 บาท
               </span>
@@ -190,7 +191,7 @@ export default function ProductCart({
                 <span>รวมทั้งหมด</span>
                 <span>
                   {orderItems.reduce(
-                    (sum, item) => sum + item.quantity * item.product!.price,
+                    (sum, item) => sum + item.quantity * getUnitPrice(item),
                     0
                   ) +
                     (orderDetail.transport?.transportPrice || 0) -

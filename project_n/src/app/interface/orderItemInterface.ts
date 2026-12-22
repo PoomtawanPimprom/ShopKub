@@ -8,6 +8,7 @@ export interface orderItemInterface {
     color?: string;
     size?: string;
     quantity: number
+    unitPrice?: number | null
     storeId:number
     userAddressId?:number
     updatedAt:Date

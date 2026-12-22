@@ -2,6 +2,7 @@ import { orderDetailInterface } from "@/app/interface/orderDetailInterface";
 import { orderItemInterface } from "@/app/interface/orderItemInterface";
 import { paymentInterface } from "@/app/interface/payment";
 import { userInterface } from "@/app/interface/userInterface";
+import { getUnitPrice } from "@/lib/orderPrice";
 import { convertToThaiTime } from "@/lib/utils";
 import {
   Document,
@@ -99,7 +100,7 @@ const PrintReceipt = ({ user, orderDatail, OrderItems, payment }: prop) => (
               {orderDetail.product!.name} *{orderDetail.quantity}
             </Text>
             <Text style={styles.tableColRight}>
-              {orderDetail.product!.price * orderDetail.quantity} บาท
+              {getUnitPrice(orderDetail) * orderDetail.quantity} บาท
             </Text>
           </View>
         ))}

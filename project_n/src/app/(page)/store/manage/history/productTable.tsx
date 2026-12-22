@@ -1,4 +1,5 @@
 "use client";
+import { getUnitPrice } from "@/lib/orderPrice";
 import { orderItemInterface } from "@/app/interface/orderItemInterface";
 import { useState } from "react";
 
@@ -143,7 +144,7 @@ export default function ProductTable({
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="text-sm font-medium text-primary">
-                      {item.product?.price} บาท
+                      {getUnitPrice(item)} บาท
                     </div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">

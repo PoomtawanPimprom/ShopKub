@@ -45,6 +45,7 @@ export const POST = withErrorHandler(async (request) => {
       productId: product.id,
       storeId: product.storeID,
       quantity,
+      unitPrice: product.price,
       color: item.color || "",
       size: item.size || "",
       orderItemStatusId: OrderItemStatusId.Unpaid,
