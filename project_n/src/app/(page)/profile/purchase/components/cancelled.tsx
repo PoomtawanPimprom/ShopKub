@@ -4,12 +4,10 @@ import { orderDetailInterface } from "@/app/interface/orderDetailInterface";
 import { GetAllOrderItemsCancel } from "@/app/service/orderItem/service";
 import { generateKey } from "@/lib/utils";
 import { useSession } from "next-auth/react";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import OrderItemCard from "./OrderItemCard";
 
 export default function Cancelled() {
-  const router = useRouter();
   const { data: session } = useSession();
   const [OrderDetailCannel, setOrderDetailCannel] = useState<
     orderDetailInterface[]

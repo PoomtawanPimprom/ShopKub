@@ -1,26 +1,14 @@
-import { PrismaClient } from '@prisma/client'
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from "next/server";
+import { withErrorHandler } from "@/lib/api/routeHandler";
+import prisma from "@/lib/prisma/db";
 
-const prisma = new PrismaClient()
+export const GET = withErrorHandler(async () => {
+  const statuses = await prisma.storeStatus.findMany();
+  return NextResponse.json(statuses);
+});
 
-export async function GET(request: NextRequest) {
-    try {
-        const data = await prisma.storeStatus.findMany();
-        return NextResponse.json(data)
-    } catch (error) {
-        return new NextResponse(error instanceof Error ? error.message : String(error), { status: 500 })
-    }
-}
-export async function POST(request: NextRequest) {
-    try {
-        const { name } = await request.json();
-        const newStatus = await prisma.storeStatus.create({
-            data: {
-                name,
-            }
-        });
-        return NextResponse.json(newStatus)
-    } catch (error) {
-        return new NextResponse(error instanceof Error ? error.message : String(error), { status: 500 })
-    }
-}
+export const POST = withErrorHandler(async (request) => {
+  const { name } = await request.json();
+  const status = await prisma.storeStatus.create({ data: { name } });
+  return NextResponse.json(status);
+});

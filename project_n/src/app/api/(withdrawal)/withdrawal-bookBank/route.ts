@@ -1,12 +1,18 @@
-// POST /api/withdrawal-request
 import { NextRequest, NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
+import { jsonError } from "@/lib/api/routeHandler";
+import prisma from "@/lib/prisma/db";
 
-const prisma = new PrismaClient();
+const createFailed = jsonError({ success: false, error: "Create failed" });
 
-export async function POST(req: NextRequest) {
-  const body = await req.json();
-  const { accountNumber, accountName, bankName, userId, bookBankTypeId, Default } = body;
+export async function POST(request: NextRequest) {
+  const {
+    accountNumber,
+    accountName,
+    bankName,
+    userId,
+    bookBankTypeId,
+    Default,
+  } = await request.json();
 
   try {
     await prisma.withdrawalBookBank.create({
@@ -16,20 +22,14 @@ export async function POST(req: NextRequest) {
         bankName,
         userId,
         bookBankTypeId,
-        default:Default ? Default : false
+        default: Default || false,
       },
     });
-
     return NextResponse.json({
       success: true,
-      message: `บันทึกข้อมูลธนาคารเรียบร้อย`,
+      message: "บันทึกข้อมูลธนาคารเรียบร้อย",
     });
-  } catch (err) {
-    console.error(err);
-    return NextResponse.json(
-      { success: false, error: "Create failed" },
-      { status: 500 }
-    );
+  } catch (error) {
+    return createFailed(error);
   }
 }
-

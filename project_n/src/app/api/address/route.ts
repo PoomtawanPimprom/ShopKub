@@ -1,55 +1,25 @@
-import { Prisma, PrismaClient } from "@prisma/client";
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
+import { withErrorHandler } from "@/lib/api/routeHandler";
+import { AddressStatusId } from "@/lib/constants";
+import prisma from "@/lib/prisma/db";
+import { clearDefaultAddresses, toAddressData } from "./addressData";
 
-const prisma = new PrismaClient();
+export const POST = withErrorHandler(
+  async (request) => {
+    const body = await request.json();
+    const { userId, addressStatusId } = body;
 
-export async function POST(request: NextRequest) {
-  try {
-    const {
-      fullName,
-      houseNo,
-      moo,
-      province,
-      district,
-      subDistrict,
-      postalCode,
-      mobile,
-      userId,
-      addressStatusId,
-    } = await request.json();
-
-    // ตรวจสอบว่ามี addressStatusId = 1 ในฐานข้อมูลหรือไม่
-    if (addressStatusId === 2) {
-      await prisma.userAddress.updateMany({
-        where: {
-          addressStatusId: 2,
-          userId: userId, // เฉพาะข้อมูลของ userId นี้
-        },
-        data: {
-          addressStatusId: 1, // เปลี่ยนเป็น 1
-        },
-      });
+    if (addressStatusId === AddressStatusId.Default) {
+      await clearDefaultAddresses({ userId });
     }
-
-    // เพิ่มข้อมูลใหม่
-    const newAddress = await prisma.userAddress.create({
-      data: {
-        fullName,
-        houseNo,
-        moo,
-        province,
-        district,
-        subDistrict,
-        postalCode,
-        mobile,
-        userId,
-        addressStatusId,
-      },
+    const address = await prisma.userAddress.create({
+      data: { ...toAddressData(body), userId },
     });
 
-    return NextResponse.json(newAddress);
-  } catch (e: any) {
-    console.error(e);
+    return NextResponse.json(address);
+  },
+  (error) => {
+    console.error(error);
     return new NextResponse("Internal server error", { status: 500 });
   }
-}
+);

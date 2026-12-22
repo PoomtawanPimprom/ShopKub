@@ -1,77 +1,36 @@
-import { PrismaClient } from '@prisma/client'
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
+import { withErrorHandler } from "@/lib/api/routeHandler";
+import prisma from "@/lib/prisma/db";
 
-const prisma = new PrismaClient()
+export const GET = withErrorHandler(async (request) => {
+  const { searchParams } = request.nextUrl;
+  const productId = searchParams.get("search");
+  const categoryId = searchParams.get("sortReportCate");
 
-// getAllReport
-export async function GET(request: NextRequest) {
-    try {
-        const searchparams = request.nextUrl.searchParams
-        const search = searchparams.get("search") || ""
-        const sortReportCate = searchparams.get("sortReportCate") || ""
-        const sortDate = searchparams.get("sortDate") || "desc"
+  const conditions: Prisma.ReportWhereInput[] = [];
+  if (productId) {
+    conditions.push({ product: { id: Number(productId) } });
+  }
+  if (categoryId) {
+    conditions.push({ reportCategory: { id: Number(categoryId) } });
+  }
 
-        //condition
-        const whereCondition: any = {
-            AND: []
-        };
+  const reports = await prisma.report.findMany({
+    where: { AND: conditions },
+    include: { user: true, reportCategory: true, product: true },
+    orderBy: {
+      createdAt: searchParams.get("sortDate") === "asc" ? "asc" : "desc",
+    },
+  });
+  return NextResponse.json(reports);
+});
 
-        if (search) {
-            whereCondition.AND.push({
-                product: {
-                    id: Number(search)
-                    // id: {
-                    //     contains: search,
-                    //     mode: 'insensitive'
-                    // }
-                }
-            });
-        }
-
-        // ถ้ามีค่า sortReportCate ให้กรองตามหมวดหมู่ของรายงาน
-        if (sortReportCate) {
-            whereCondition.AND.push({
-                reportCategory: {
-                    id: Number(sortReportCate)
-                }
-            });
-        }
-
-        const data = await prisma.report.findMany({
-            where:whereCondition,
-            include: {
-                user: true,
-                reportCategory: true,
-                product: true
-            },
-            orderBy: {
-                createdAt: sortDate === 'asc' ? 'asc' : 'desc', // จัดเรียงตามวันที่
-            },
-
-        });
-        return NextResponse.json(data)
-    } catch (error: any) {
-        console.log(error.message)
-        return new NextResponse(error instanceof Error ? error.message : String(error), { status: 500 })
-    }
-}
-
-// createReport
-export async function POST(request: NextRequest) {
-    try {
-        const { comment, userId, productId, reportCategoryId, reportStatusId } = await request.json();
-        const result = await prisma.report.create({
-            data: {
-                comment,
-                userId,
-                productId,
-                reportCategoryId,
-                reportStatusId
-            }
-        });
-        return NextResponse.json(result, { status: 200 })
-    } catch (error: any) {
-        console.log(error.message)
-        return new NextResponse(error instanceof Error ? error.message : String(error), { status: 500 })
-    }
-}
+export const POST = withErrorHandler(async (request) => {
+  const { comment, userId, productId, reportCategoryId, reportStatusId } =
+    await request.json();
+  const report = await prisma.report.create({
+    data: { comment, userId, productId, reportCategoryId, reportStatusId },
+  });
+  return NextResponse.json(report, { status: 200 });
+});

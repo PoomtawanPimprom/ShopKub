@@ -1,184 +1,154 @@
-import { PrismaClient } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
-import nodemailer from "nodemailer"; 
+import type { OrderItem } from "@prisma/client";
+import {
+  AddressStatusId,
+  OrderItemStatusId,
+  OrderStatusId,
+  PaymentStatusId,
+} from "@/lib/constants";
+import { sendMail } from "@/lib/mailer";
+import prisma from "@/lib/prisma/db";
 
-const prisma = new PrismaClient();
+const LOW_STOCK_THRESHOLD = 5;
 
-// ฟังก์ชันส่งอีเมลแจ้งเตือนสินค้าใกล้หมด
-async function sendLowStockAlert(productName: string, storeEmail: string) {
-  const transporter = nodemailer.createTransport({
-    service: "gmail",
-    auth: {
-      user: process.env.EMAIL_USER, // กำหนดค่าใน .env
-      pass: process.env.EMAIL_PASSWORD,
-    },
-  });
-
-  const mailOptions = {
+function sendLowStockAlert(productName: string, storeEmail: string) {
+  return sendMail({
     from: process.env.EMAIL_USER,
     to: storeEmail,
     subject: "แจ้งเตือนสินค้าใกล้หมด",
     text: `สินค้าชื่อ "${productName}" ใกล้หมดแล้ว! กรุณาเติมสต็อก`,
-  };
-
-  await transporter.sendMail(mailOptions);
+  });
 }
 
-async function sendtoshipAlert(storeEmail: string) {
-  const transporter = nodemailer.createTransport({
-    service: "gmail",
-    auth: {
-      user: process.env.EMAIL_USER, // กำหนดค่าใน .env
-      pass: process.env.EMAIL_PASSWORD,
-    },
-  });
-
-  const mailOptions = {
+function sendToShipAlert(storeEmail: string) {
+  return sendMail({
     from: process.env.EMAIL_USER,
     to: storeEmail,
     subject: "แจ้งเตือนสินค้าต้องส่ง",
     text: `มีสินค้าต้องส่งแล้ว อย่าลืมส่งนะะะะะะ`,
+  });
+}
+
+/** Marks the payment and its order as paid and returns the order's items. */
+async function markOrderAsPaid(
+  orderDetailId: number,
+  paymentId: number,
+  userAddressId?: number
+): Promise<OrderItem[]> {
+  await prisma.payment.update({
+    where: { id: paymentId },
+    data: { paymentStatusId: PaymentStatusId.Paid },
+  });
+  const orderDetail = await prisma.orderDetail.update({
+    where: { id: orderDetailId },
+    data: { paymentId, orderStatusId: OrderStatusId.Completed },
+  });
+  await prisma.orderItem.updateMany({
+    where: { orderDetailId },
+    data: { orderItemStatusId: OrderItemStatusId.ToShip, userAddressId },
+  });
+  return prisma.orderItem.findMany({
+    where: { orderDetailId: orderDetail.id },
+  });
+}
+
+/** Moves the ordered quantity from stock to the product's sales counter. */
+async function deductStock({ productId, size, color, quantity }: OrderItem) {
+  const inventoryKey = {
+    productID_size_color: {
+      productID: productId,
+      size: size || "",
+      color: color || "",
+    },
   };
 
-  await transporter.sendMail(mailOptions);
+  const inventory = await prisma.inventory.findUnique({
+    where: inventoryKey,
+    include: { product: { select: { name: true } } },
+  });
+  if (!inventory) {
+    throw new Error(`ไม่พบสินค้ารหัส ${productId} ในสต็อก`);
+  }
+  if (inventory.quantity - quantity < 0) {
+    throw new Error(`${inventory.product.name} เหลือจำนวนไม่พอ!`);
+  }
+  if (inventory.quantity === 0) {
+    throw new Error(`${inventory.product.name} หมดแล้ว!`);
+  }
+
+  await prisma.inventory.update({
+    where: inventoryKey,
+    data: { quantity: { decrement: quantity } },
+  });
+  await prisma.product.update({
+    where: { id: productId },
+    data: { sales: { increment: quantity } },
+  });
+
+  const updatedInventory = await prisma.inventory.findUnique({
+    where: inventoryKey,
+  });
+  return updatedInventory?.quantity;
+}
+
+async function alertIfLowStock(productId: number, remaining?: number) {
+  if (!remaining || remaining > LOW_STOCK_THRESHOLD) return;
+
+  const product = await prisma.product.findUnique({
+    where: { id: productId },
+    select: {
+      name: true,
+      store: { select: { user: { select: { email: true } } } },
+    },
+  });
+  if (product?.store?.user.email) {
+    await sendLowStockAlert(product.name, product.store.user.email);
+  }
+}
+
+async function alertStoreToShip() {
+  // NOTE: not filtered by the ordered product, so this is always the first product's store.
+  const product = await prisma.product.findFirst({
+    include: {
+      store: { include: { user: { select: { email: true } } } },
+    },
+  });
+  await sendToShipAlert(product?.store.user.email!);
 }
 
 export async function PUT(request: NextRequest) {
   const { paymentId, orderDetailId, userId } = await request.json();
   try {
-    // ดึงที่อยู่เริ่มต้นของผู้ใช้
-    const userAddress = await prisma.userAddress.findFirst({
-      where: { userId: userId, addressStatusId: 2 },
+    const defaultAddress = await prisma.userAddress.findFirst({
+      where: { userId, addressStatusId: AddressStatusId.Default },
     });
-
-    // อัปเดตสถานะการชำระเงินเป็น "เสร็จสมบูรณ์"
-    await prisma.payment.update({
-      where: { id: paymentId },
-      data: { paymentStatusId: 2 },
-    });
-
-    // อัปเดตข้อมูล orderDetail
-    const orderDetail = await prisma.orderDetail.update({
-      where: { id: orderDetailId },
-      data: { paymentId: paymentId, orderStatusId: 2 },
-    });
-
-    // อัปเดต orderItem เป็นกำลังจัดส่ง
-    await prisma.orderItem.updateMany({
-      where: { orderDetailId: orderDetailId },
-      data: { orderItemStatusId: 2, userAddressId: userAddress?.id },
-    });
-
-    // ดึงข้อมูล order items ทั้งหมด
-    const allOrderItems = await prisma.orderItem.findMany({
-      where: { orderDetailId: orderDetail.id },
-    });
-
-    // ลบสินค้าจากสต็อก
-    await Promise.all(
-      allOrderItems.map(async (orderItem) => {
-        const inventory = await prisma.inventory.findUnique({
-          where: {
-            productID_size_color: {
-              color: orderItem.color ? orderItem.color : "",
-              productID: orderItem.productId,
-              size: orderItem.size ? orderItem.size : "",
-            },
-          },
-          include: {
-            product: {
-              select: { name: true }
-            }
-          }
-        });
-
-        if (!inventory) {
-          throw new Error(`ไม่พบสินค้ารหัส ${orderItem.productId} ในสต็อก`);
-        }
-
-        // ตรวจสอบว่าสินค้าเหลือพอไหม
-        if (inventory.quantity - orderItem.quantity < 0) {
-          throw new Error(`${inventory.product.name} เหลือจำนวนไม่พอ!`);
-        }
-        if (inventory.quantity === 0) {
-          throw new Error(`${inventory.product.name} หมดแล้ว!`);
-        }
-
-        // อัปเดตจำนวนสต็อก
-        await prisma.inventory.update({
-          where: {
-            productID_size_color: {
-              color: orderItem.color ? orderItem.color : "",
-              productID: orderItem.productId,
-              size: orderItem.size ? orderItem.size : "",
-            },
-          },
-          data: { quantity: { decrement: orderItem.quantity } },
-        });
-
-        // อัปเดตจำนวนสินค้าที่ขายไป
-        await prisma.product.update({
-          where: { id: orderItem.productId },
-          data: { sales: { increment: orderItem.quantity } },
-        });
-
-        // ถ้าสินค้าคงเหลือน้อยกว่า 5 ชิ้น ให้ส่งอีเมลแจ้งเตือน
-        const updatedInventory = await prisma.inventory.findUnique({
-          where: {
-            productID_size_color: {
-              color: orderItem.color ? orderItem.color : "",
-              productID: orderItem.productId,
-              size: orderItem.size ? orderItem.size : "",
-            },
-          },
-        });
-
-        if (updatedInventory?.quantity && updatedInventory.quantity <= 5) {
-          const product = await prisma.product.findUnique({
-            where: { id: orderItem.productId },
-            select: { name: true, store: { select: { user: { select: { email: true } } } } },
-          });
-
-          if (product?.store?.user.email) {
-            await sendLowStockAlert(product.name, product.store.user.email);
-          }
-        }
-
-        const email = await prisma.product.findFirst({
-          include: {
-            store: {
-              include: {
-                user:{
-                  select:{email:true}
-                }
-              }
-            }
-          }
-        })
-        await sendtoshipAlert(email?.store.user.email!)
-      })
-
-
-
+    const orderItems = await markOrderAsPaid(
+      orderDetailId,
+      paymentId,
+      defaultAddress?.id
     );
 
-    // ลบสินค้าที่ซื้อแล้วออกจากตะกร้า
+    await Promise.all(
+      orderItems.map(async (orderItem) => {
+        const remaining = await deductStock(orderItem);
+        await alertIfLowStock(orderItem.productId, remaining);
+        await alertStoreToShip();
+      })
+    );
+
+    // Purchased products no longer belong in the cart.
     await prisma.cartItem.deleteMany({
       where: {
-        userId: userId,
-        productId: { in: allOrderItems.map((item) => item.productId) },
+        userId,
+        productId: { in: orderItems.map((item) => item.productId) },
       },
     });
 
     return NextResponse.json({ message: "ชำระเงินเสร็จสิ้น" }, { status: 200 });
   } catch (error: any) {
-    console.log(error)
-    if (error.code === "ECONNRESET") {
-      return NextResponse.json({ message: "Database connection lost" }, { status: 500 });
-    }
-    let message = "internal server error: "
-    let status = 500
-    message = error.message
-    return NextResponse.json({ message }, { status });
+    console.error(error);
+    const message =
+      error.code === "ECONNRESET" ? "Database connection lost" : error.message;
+    return NextResponse.json({ message }, { status: 500 });
   }
 }

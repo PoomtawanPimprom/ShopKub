@@ -1,4 +1,4 @@
 export interface genderInterface{
     id: number
-    name: String
+    name: string
 }

@@ -1,34 +1,19 @@
-import { NextRequest, NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
+import { NextResponse } from "next/server";
+import { jsonError, withErrorHandler } from "@/lib/api/routeHandler";
+import { OrderItemStatusId, WithdrawnState } from "@/lib/constants";
+import prisma from "@/lib/prisma/db";
 
-const prisma = new PrismaClient();
+// Amount a store can withdraw (id = storeId)
+export const GET = withErrorHandler<{ id: string }>(async (_request, { id }) => {
+  const orderItems = await prisma.orderItem.findMany({
+    select: { product: { select: { price: true } } },
+    where: {
+      storeId: Number(id),
+      Already_withdrawn: WithdrawnState.NotWithdrawn,
+      orderItemStatusId: OrderItemStatusId.Received,
+    },
+  });
+  const amount = orderItems.reduce((sum, item) => sum + item.product.price, 0);
 
-// withdrawal-request ดูยอดที่เบิกได้
-export async function GET(
-  req: NextRequest,
-  props: { params: Promise<{ id: string }> }
-) {
-  const params = await props.params;
-  const storeId = Number(params.id);
-  try {
-    const orderItems = await prisma.orderItem.findMany({
-      select: { product: { select: { price: true } } },
-      //   include: { product: { select: { price: true } } },
-      where: {
-        storeId: storeId,
-        Already_withdrawn: 0,
-        orderItemStatusId: 3,
-      },
-    });
-
-    const amount = orderItems.reduce((sum,curr)=> sum + curr.product.price,0)
-
-    return NextResponse.json({ success: true, amount });
-  } catch (err) {
-    console.error(err);
-    return NextResponse.json(
-      { success: false, error: "Approval failed" },
-      { status: 500 }
-    );
-  }
-}
+  return NextResponse.json({ success: true, amount });
+}, jsonError({ success: false, error: "Approval failed" }));

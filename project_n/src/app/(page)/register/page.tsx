@@ -3,6 +3,7 @@ import Input from "@/app/component/Input";
 import ShowError from "@/app/component/ShowError";
 import { createUser } from "@/app/service/register/service";
 import { useToast } from "@/hooks/use-toast";
+import { FieldErrors, getFieldErrors } from "@/app/component/formErrors";
 import { RegisterSchema, renderError, validateWithZod } from "@/lib/zod/Schema";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,9 +17,7 @@ function Register() {
   const router = useRouter();
 
   const [error, setError] = useState("");
-  const [errorZod, setErrorZod] = useState<{
-    [key: string]: { message: string };
-  } | null>(null);
+  const [errorZod, setErrorZod] = useState<FieldErrors | null>(null);
 
   const onSumbit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,10 +33,11 @@ function Register() {
       } else {
         setError(res.message);
       }
-    } catch (error: any) {
+    } catch (error) {
       //handle validation errors from zod
-      if (error.fieldErrors) {
-        setErrorZod(error.fieldErrors);
+      const fieldErrors = getFieldErrors(error);
+      if (fieldErrors) {
+        setErrorZod(fieldErrors);
         return;
       }
       const err = renderError(error);

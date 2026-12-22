@@ -23,7 +23,7 @@ const userStatusData = [
     { id: 2, name: "unavailable" },
 ]
 
-const gednerData = [
+const genderData = [
     { id: 1, name: "Male", },
     { id: 2, name: "Female", },
     { id: 3, name: "LGBTQIA+", }
@@ -100,7 +100,7 @@ async function main() {
         await prisma.paymentStatus.createMany({ data: paymentStatusData })
         await prisma.productStatus.createMany({ data: productStatusData })
         await prisma.storeStatus.createMany({ data: storeStatusData })
-        await prisma.gender.createMany({ data: gednerData })
+        await prisma.gender.createMany({ data: genderData })
         await prisma.userStatus.createMany({ data: userStatusData })
         await prisma.role.createMany({ data: roleData })
         await prisma.reportCategory.createMany({ data: reportCategoryData })

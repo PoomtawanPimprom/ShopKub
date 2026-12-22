@@ -1,5 +1,5 @@
 "use client";
-import { WithDrawalRequestInterface } from "@/app/interface/withDrawalRequestInterface";
+import { WithDrawalRequestInterface } from "@/app/interface/withdrawalRequestInterface";
 import { getWithDrawalByStoreId } from "@/app/service/withdrawal-request/service";
 import { useEffect, useState } from "react";
 

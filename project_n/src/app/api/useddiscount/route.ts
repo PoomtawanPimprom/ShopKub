@@ -1,36 +1,25 @@
-import { PrismaClient } from '@prisma/client'
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from "next/server";
+import { jsonError, withErrorHandler } from "@/lib/api/routeHandler";
+import prisma from "@/lib/prisma/db";
 
-const prisma = new PrismaClient()
+// Active coupons that the user (?userId=) has not used yet
+export const GET = withErrorHandler(async (request) => {
+  const userId = Number(request.nextUrl.searchParams.get("userId"));
 
-// Get coupon for Voucher Page
-export async function GET(req: NextRequest) {
-    try {
-        // ดึง userId จาก query หรือ session
-        const { searchParams } = new URL(req.url);
-        const userId = searchParams.get("userId");
+  const activeCoupons = await prisma.discount.findMany({
+    where: { isActive: true },
+  });
+  const ordersWithCoupon = await prisma.orderDetail.findMany({
+    where: {
+      userId,
+      discountId: { in: activeCoupons.map((coupon) => coupon.id) },
+    },
+  });
 
-        // Find active
-        const activeCoupons = await prisma.discount.findMany({ where: { isActive: true } });
-
-        // Check to used coupon
-        const usedCoupons = await prisma.orderDetail.findMany({
-            where: {
-                userId: Number(userId),
-                discountId: 
-                { 
-                    in: activeCoupons.map(coupon => coupon.id) 
-                }
-            }
-        });
-
-        // กรองเฉพาะคูปองที่ user ยังไม่ได้ใช้
-        const availableCoupons = activeCoupons.filter(coupon =>
-            !usedCoupons.some(used => used.discountId === coupon.id) // 
-        );
-        return NextResponse.json(availableCoupons);
-    } catch (error) {
-        console.error("Error fetching coupons:", error);
-        return NextResponse.json({ message: "เกิดข้อผิดพลาด" }, { status: 500 });
-    }
-}
+  const usedCouponIds = new Set(
+    ordersWithCoupon.map((order) => order.discountId)
+  );
+  return NextResponse.json(
+    activeCoupons.filter((coupon) => !usedCouponIds.has(coupon.id))
+  );
+}, jsonError({ message: "เกิดข้อผิดพลาด" }));

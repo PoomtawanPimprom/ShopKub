@@ -1,6 +1,4 @@
-import prisma from "@/lib/prisma/db";
 import StoreSideBar from "../../StoreSideBar";
-import { orderItemInterface } from "@/app/interface/orderItemInterface";
 import WithdrawalRequestTable from "./WithdrawalRequestTable";
 
 export default async function HistorySalePage(props: {
@@ -8,8 +6,6 @@ export default async function HistorySalePage(props: {
 }) {
   const params = await props.params;
   const storeId = Number(params.id);
-
-
 
   return (
     <div className="min-h-screen flex relative">

@@ -1,5 +1,5 @@
 "use client"
-import { Banknote, Box, FileClock, LayoutDashboard, Menu, PiggyBank, Plus, Settings,  Truck, Warehouse, X } from "lucide-react";
+import { Banknote, FileClock, LayoutDashboard, Menu, PiggyBank, Plus, Settings, Truck, Warehouse } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 

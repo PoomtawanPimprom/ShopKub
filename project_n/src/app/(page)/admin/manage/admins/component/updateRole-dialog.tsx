@@ -2,7 +2,6 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -17,7 +16,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/app/components/ui/select";
-import { useUser } from "@/app/context/userContext";
 import { roleInterface } from "@/app/interface/roleInterface";
 import { updateRoleById } from "@/app/service/admin/admin/service";
 import { SquarePen } from "lucide-react";
@@ -41,10 +39,9 @@ export function UpdateRole_Dialog({ id, role }: prop) {
     }
 
     const data = { roleId: selectId };
-    console.log(id, data);
 
     try {
-      const res = await updateRoleById(id, data);
+      await updateRoleById(id, data);
       setSelectId("");
       router.refresh();
       // ปิด Dialog โดยใช้ ref เพื่อคลิกปุ่ม Close โดยอัตโนมัติ

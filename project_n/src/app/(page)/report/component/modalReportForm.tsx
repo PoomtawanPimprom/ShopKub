@@ -5,7 +5,8 @@ import { reportCategoryInterface } from "@/app/interface/reportCategoryInterface
 import { createReport } from "@/app/service/report/service";
 import { getAllReportCategories } from "@/app/service/reportCategory/service";
 import { useToast } from "@/hooks/use-toast";
-import {  ReportSchema, validateWithZod } from "@/lib/zod/Schema";
+import { FieldErrors, getFieldErrors } from "@/app/component/formErrors";
+import { ReportSchema, validateWithZod } from "@/lib/zod/Schema";
 import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
 
@@ -17,15 +18,13 @@ interface prop {
 
 const ModalReportForm = ({ productId, open, onClose }: prop) => {
   const {toast} =useToast()
-  const { data: session,  } = useSession();
+  const { data: session } = useSession();
   const [reportCate, setReportCate] = useState<reportCategoryInterface[]>([]);
 
   const [comment, setComment] = useState("");
   const [selectCate, setSelectCate] = useState("");
 
-  const [error, setError] = useState<{
-    [key: string]: { message: string };
-  } | null>(null);
+  const [error, setError] = useState<FieldErrors | null>(null);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -55,11 +54,10 @@ const ModalReportForm = ({ productId, open, onClose }: prop) => {
       });
       setError(null)
       onClose()
-    } catch (error: any) {
-      console.log(error);
-      if (error.fieldErrors) {
-        setError(error.fieldErrors); // ตั้งค่าข้อผิดพลาดโดยตรง
-      }
+    } catch (error) {
+      console.error("Error creating report:", error);
+      const fieldErrors = getFieldErrors(error);
+      if (fieldErrors) setError(fieldErrors);
     } finally {
       setLoading(false);
     }

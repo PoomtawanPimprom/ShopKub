@@ -1,8 +1,6 @@
 "use client";
 import React, { useState } from "react";
-import { SquarePen, Trash2 } from "lucide-react";
 import { userInterface } from "@/app/interface/userInterface";
-import { useSearchParams } from "next/navigation";
 import Table from "@/app/component/table/Table";
 import TableHeader from "@/app/component/table/TableHeader";
 import TableRow from "@/app/component/table/TableRow";
@@ -23,7 +21,6 @@ type prop = {
 const DataAdminTable = ({ userData, role }: prop) => {
   const { user } = useUser();
   const [search, setSearch] = useState("");
-  const [openModalUpdate, setOpenModalUpdate] = useState(false);
 
   const handleOnChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearch(e.target.value);

@@ -1,33 +1,24 @@
-import { Prisma, PrismaClient } from '@prisma/client'
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from "next/server";
+import { withErrorHandler } from "@/lib/api/routeHandler";
+import { OrderItemStatusId, OrderStatusId } from "@/lib/constants";
+import prisma from "@/lib/prisma/db";
+import { fetchFailed, withoutEmptyOrders } from "../../shared";
 
-const prisma = new PrismaClient()
-
-export async function GET(request: NextRequest, props: { params: Promise<{ userId: string }> }) {
-    const params = await props.params;
-    try {
-        const userId = Number(params.userId);
-        //get all order datail status complete and order items status complete
-
-        const allOrderDetail = await prisma.orderDetail.findMany({
-            where: { userId: userId, orderStatusId: 2 },
-            include: {
-                OrderItem: {
-                    where: { orderItemStatusId: 3 },
-                    include: { product: true }
-                },
-                payment: true,
-                transport:true
-            },
-            orderBy:{ id: "desc"}
-        });
-
-
-        const filterAllOrderDetail = allOrderDetail.filter((item)=> item.OrderItem.length>0)
-
-        return NextResponse.json(filterAllOrderDetail, { status: 200 })
-    } catch (error) {
-        console.error("Error fetching user address:", error);
-        throw new Error("Failed to fetch user address");
-    }
-}
+export const GET = withErrorHandler<{ userId: string }>(
+  async (_request, { userId }) => {
+    const orders = await prisma.orderDetail.findMany({
+      where: { userId: Number(userId), orderStatusId: OrderStatusId.Completed },
+      include: {
+        OrderItem: {
+          where: { orderItemStatusId: OrderItemStatusId.Received },
+          include: { product: true },
+        },
+        payment: true,
+        transport: true,
+      },
+      orderBy: { id: "desc" },
+    });
+    return NextResponse.json(withoutEmptyOrders(orders), { status: 200 });
+  },
+  fetchFailed
+);

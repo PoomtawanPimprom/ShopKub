@@ -1,11 +1,9 @@
-import { Prisma, PrismaClient } from "@prisma/client";
-import { NextRequest, NextResponse } from "next/server";
-
-const prisma = new PrismaClient()
+import { NextResponse } from "next/server";
+import prisma from "@/lib/prisma/db";
 
 export async function GET() {
-    const posts = await prisma.discount.findMany({
-        where:{ isActive: true}
-    });
-    return NextResponse.json(posts)
+  const discounts = await prisma.discount.findMany({
+    where: { isActive: true },
+  });
+  return NextResponse.json(discounts);
 }

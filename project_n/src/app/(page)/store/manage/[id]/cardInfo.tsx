@@ -1,8 +1,15 @@
 
+import { ReactNode } from "react";
 import Link from "next/link";
 
 interface prop {
-  box: any;
+  box: {
+    icon: ReactNode;
+    title: string;
+    count?: number;
+    bgColor: string;
+    href: string;
+  };
 }
 
 export default function CardInfo({ box }: prop) {

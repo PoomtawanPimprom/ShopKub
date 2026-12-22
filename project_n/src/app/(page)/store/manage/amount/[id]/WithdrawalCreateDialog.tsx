@@ -9,44 +9,30 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/app/components/ui/dialog";
+import LoadingLabel from "@/app/component/LoadingLabel";
 import BankAccountForm from "./BankAccountForm";
+import { createEmptyBankAccount, toastWithdrawalError } from "./withdrawalForm";
 import { useToast } from "@/hooks/use-toast";
 import { bankAccountSchema, validateWithZod } from "@/lib/zod/Schema";
 import { useSession } from "next-auth/react";
 import { createBookBank } from "@/app/service/withdrawal-bookBank/servive";
 
-interface WithdrawalDialogProps {
+interface WithdrawalCreateDialogProps {
   open: boolean;
-  onOpenChange: (open: boolean) => void;
   onClose: () => void;
   fetchAllBook: () => void;
 }
 
 export default function WithdrawalCreateDialog({
   open,
-  onOpenChange,
   onClose,
   fetchAllBook,
-}: WithdrawalDialogProps) {
+}: WithdrawalCreateDialogProps) {
   const { data: session } = useSession();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
 
-  const [formData, setFormData] = useState({
-    accountNumber: "",
-    accountName: "",
-    bankName: "",
-    bankId: 0,
-  });
-
-  const resetForm = () => {
-    setFormData({
-      accountNumber: "",
-      accountName: "",
-      bankName: "",
-      bankId: 0,
-    });
-  };
+  const [formData, setFormData] = useState(createEmptyBankAccount);
 
   const handleWithdraw = async () => {
     try {
@@ -67,27 +53,12 @@ export default function WithdrawalCreateDialog({
         variant: "success",
         description: res.message,
       });
-      resetForm();
+      setFormData(createEmptyBankAccount());
       fetchAllBook();
       onClose();
-    } catch (error: any) {
-      console.log(error);
-      let errorMessages = null;
-      if (error.fieldErrors) {
-        errorMessages = Object.values(error.fieldErrors)
-          .map((err: any) => err.message)
-          .join(", ");
-
-        toast({
-          variant: "destructive",
-          description: errorMessages,
-        });
-      } else {
-        toast({
-          variant: "destructive",
-          description: error.error,
-        });
-      }
+    } catch (error) {
+      console.error("Error creating bank account:", error);
+      toastWithdrawalError(error);
     } finally {
       setIsLoading(false);
     }
@@ -125,29 +96,7 @@ export default function WithdrawalCreateDialog({
             className="bg-primary hover:bg-primary/80 px-4 py-2 rounded-md"
           >
             {isLoading ? (
-              <span className="flex items-center justify-center">
-                <svg
-                  className="animate-spin h-4 w-4 mr-2"
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                >
-                  <circle
-                    className="opacity-25"
-                    cx="12"
-                    cy="12"
-                    r="10"
-                    stroke="currentColor"
-                    strokeWidth="4"
-                  ></circle>
-                  <path
-                    className="opacity-75"
-                    fill="currentColor"
-                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                  ></path>
-                </svg>
-                กำลังทำรายการ...
-              </span>
+              <LoadingLabel>กำลังทำรายการ...</LoadingLabel>
             ) : (
               "เบิกเงิน"
             )}

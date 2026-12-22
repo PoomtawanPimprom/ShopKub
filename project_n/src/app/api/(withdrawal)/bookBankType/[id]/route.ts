@@ -1,55 +1,42 @@
 import { NextRequest, NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
+import { jsonError, type RouteContext } from "@/lib/api/routeHandler";
+import prisma from "@/lib/prisma/db";
 
-const prisma = new PrismaClient();
+const updateFailed = jsonError({ success: false, error: "Approval failed" });
 
+// Moves the "default" flag from one book bank (id) to another (new_id)
 export async function PUT(
-  req: NextRequest,
-  props: { params: Promise<{ id: string }> }
+  request: NextRequest,
+  { params }: RouteContext<{ id: string }>
 ) {
-  const params = await props.params;
-  const old_id = Number(params.id);
-  const { new_id } = await req.json();
+  const { id } = await params;
+  const { new_id } = await request.json();
 
   try {
-    //check has Bookbank
-    const book = await prisma.withdrawalBookBank.findFirst({
-      where: {
-        id: old_id,
-      },
+    const currentDefault = await prisma.withdrawalBookBank.findFirst({
+      where: { id: Number(id) },
     });
-    if (!book) {
+    if (!currentDefault) {
       return NextResponse.json(
-        { success: false, message: `ไม่พบข้อมูล` },
+        { success: false, message: "ไม่พบข้อมูล" },
         { status: 404 }
       );
     }
 
-    // remove default
     await prisma.withdrawalBookBank.update({
-      where: { id: book.id },
-      data: {
-        default: false,
-      },
+      where: { id: currentDefault.id },
+      data: { default: false },
     });
-
-    // update new
     await prisma.withdrawalBookBank.update({
       where: { id: new_id },
-      data: {
-        default: true,
-      },
+      data: { default: true },
     });
 
     return NextResponse.json({
       success: true,
       message: "อัพเดทสถานะเสร็จสิ้น",
     });
-  } catch (err) {
-    console.error(err);
-    return NextResponse.json(
-      { success: false, error: "Approval failed" },
-      { status: 500 }
-    );
+  } catch (error) {
+    return updateFailed(error);
   }
 }

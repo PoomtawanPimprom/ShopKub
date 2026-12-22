@@ -1,26 +1,18 @@
-import { PrismaClient } from '@prisma/client'
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from "next/server";
+import { withErrorHandler } from "@/lib/api/routeHandler";
+import prisma from "@/lib/prisma/db";
 
-const prisma = new PrismaClient()
-
-//getAllReportByUserId
-export async function GET(request: NextRequest, props: { params: Promise<{ id: number }> }) {
-    const params = await props.params;
-    try {
-        const userId =  Number(params.id)
-        const data = await prisma.report.findMany({
-            where: { userId: userId},
-            include: {
-                product: true,
-                user:true,
-                reportCategory:true,
-                reportStatus:true,
-            },
-            orderBy:{ createdAt:'desc'}
-        })
-        return NextResponse.json(data)
-    } catch (error: any) {
-        console.log(error.message)
-        return new NextResponse(error instanceof Error ? error.message : String(error), { status: 500 })
-    }
-}
+// All reports made by a user (id = userId)
+export const GET = withErrorHandler<{ id: string }>(async (_request, { id }) => {
+  const reports = await prisma.report.findMany({
+    where: { userId: Number(id) },
+    include: {
+      product: true,
+      user: true,
+      reportCategory: true,
+      reportStatus: true,
+    },
+    orderBy: { createdAt: "desc" },
+  });
+  return NextResponse.json(reports);
+});

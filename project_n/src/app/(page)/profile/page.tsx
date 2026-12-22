@@ -4,11 +4,12 @@ import { userInterface } from '@/app/interface/userInterface';
 import Image from 'next/image'
 import { useToast } from "@/hooks/use-toast";
 import MenuLeft from './menuleft'
+import { createEmptyUser } from "./emptyUser";
 import { getUserById, updateUserById } from '@/app/service/profile/service';
-import Input from "@/app/component/Input";
 import { deleteUploadedImage, genarateImageName, uploadImageToFirebase } from "@/lib/firebase/firebase";
 import { useSession } from 'next-auth/react';
-import { profileSchema, validateWithZod } from "@/lib/zod/Schema";
+import { FieldErrors, getFieldErrors } from "@/app/component/formErrors";
+import { profileSchema } from "@/lib/zod/Schema";
 import { useRouter } from 'next/navigation';
 
 function Profile() {
@@ -18,24 +19,8 @@ function Profile() {
     const [profileImage, setProfileImage] = useState<string>("");
     const [user, setUser] = useState<userInterface | null>(null);
     const [imageDimensions, setImageDimensions] = useState<{ width: number; height: number } | null>(null);
-    const [error, setError] = useState<{ [key: string]: { message: string } } | null>(null);
-    const [loading, setLoading] = useState(false);
-    const [userData, setUserData] = useState<userInterface>({
-        id: 0,
-        name: "",
-        username: "",
-        password: "",
-        email: "",
-        mobile: "",
-        birthdate: new Date(),
-        profile: "",
-        saler: false,
-        genderId: 0,
-        roleId: 0,
-        userStatusId: 0,
-        resetToken: "",
-        resetTokenExp: new Date(),
-    });
+    const [error, setError] = useState<FieldErrors | null>(null);
+    const [userData, setUserData] = useState<userInterface>(createEmptyUser);
 
     // Automatically upload the image when file is selected
     const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -49,12 +34,10 @@ function Profile() {
                 if (userData.profile) {
                     // Remove old image from Firebase
                     await deleteUploadedImage('profile', userData.profile);
-                    console.log("Previous image deleted successfully.");
                 }
                 // Upload the file to Firebase
                 const { downloadURL } = await uploadImageToFirebase(file, imageName, folder);
                 setProfileImage(downloadURL);
-                console.log("Profile Image URL:", downloadURL);
 
                 await updateUserById(userData.id, {
                     ...userData,
@@ -106,7 +89,6 @@ function Profile() {
         const res = await getUserById(Number(session?.user.id));
         setUserData(res);
         setUser(res)
-        // console.log(res)
     }
 
     useEffect(() => {
@@ -147,16 +129,13 @@ function Profile() {
                 title: "แก้ไขโปรไฟล์เสร็จสิ้น",
                 variant: "success",
             });
-        } catch (error: any) {
-            if (error.fieldErrors) {
-                setError(error.fieldErrors);
-            }
+        } catch (error) {
+            const fieldErrors = getFieldErrors(error);
+            if (fieldErrors) setError(fieldErrors);
             toast({
                 title: "แก้ไขที่อยู่ไม่สำเร็จ",
                 variant: "destructive",
             });
-        } finally {
-            setLoading(false);
         }
     };
 
@@ -244,7 +223,6 @@ function Profile() {
 
                     {/* File Upload Section */}
                     <div className="dark:bg-zinc-800  border-0 shadow-md border-black p-6 rounded-lg  space-y-4 sm:border sm:shadow-none">
-                        {/* <Image src={profileImage || tree} alt="Profile" className="w-24 mx-auto" /> */}
                         {profileImage && imageDimensions && (
                             <Image
                                 src={profileImage}

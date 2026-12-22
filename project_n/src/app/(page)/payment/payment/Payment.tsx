@@ -1,10 +1,11 @@
 "use client";
 
 import { CreditCard, X } from "lucide-react";
-import React, { Suspense, useState } from "react";
-import SkeletonLoading from "./SkeletonLoading";
+import React, { useState } from "react";
 import Image from "next/image";
 import Form from "@/app/component/Form";
+import { getErrorMessage } from "@/app/component/formErrors";
+import UploadPrompt from "@/app/component/UploadPrompt";
 import {
   deleteUploadedImage,
   genarateImageName,
@@ -13,6 +14,9 @@ import {
 import { CancelOrder, CreatePayment, UpdatePaymentStatusWhenChecked, verifySlip } from "@/app/service/(payment)/service";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
+
+// บัญชีของร้านที่ต้องเป็นผู้รับเงินในสลิป
+const RECEIVER_ACCOUNT_NAME = "นายภูมิตะวัน พ";
 
 type prop = {
   userId:number
@@ -35,7 +39,6 @@ export default function Payment({ orderDetailId,amount,userId }: prop) {
     try {
       setLoading(true);
       setError(null);
-      console.log("start");
 
       if (image === null) {
         setError("โปรดใส่รูป");
@@ -58,14 +61,11 @@ export default function Payment({ orderDetailId,amount,userId }: prop) {
       const formData = new FormData();
       formData.append('file', image); 
       const result = await verifySlip(formData);
-      console.log(result);
-      if(result.data.data.receiver.account.name.th !== "นายภูมิตะวัน พ"){
-        toast({
-          description: "โปรดใส่สลิปให้ถูกต้อง",
-        });
-        throw new Error("โปรดใส่สลิปให้ถูกต้อง")
-      }
-      if(result.data.data.amount.amount !== amount){
+      const slip = result.data.data;
+      if (
+        slip.receiver.account.name.th !== RECEIVER_ACCOUNT_NAME ||
+        slip.amount.amount !== amount
+      ) {
         toast({
           description: "โปรดใส่สลิปให้ถูกต้อง",
         });
@@ -80,7 +80,6 @@ export default function Payment({ orderDetailId,amount,userId }: prop) {
         userId:userId
 
       }
-      console.log(dataupdate)
       if (!dataupdate.paymentId || !dataupdate.orderDetailId || !dataupdate.userId) {
         throw new Error("ข้อมูล payment ไม่ครบถ้วน");
     }
@@ -92,13 +91,12 @@ export default function Payment({ orderDetailId,amount,userId }: prop) {
       setTimeout(()=>{
         router.push(`/profile/purchase`)
       },4000)
-    } catch (error:any) {
-      console.log(error.message)
+    } catch (error) {
+      console.error("Error submitting payment:", error);
       toast({
-        description: error.message,
+        description: getErrorMessage(error),
       });
       await deleteUploadedImage("slip", url);
-      console.log(error);
     } finally {
       setLoading(false);
     }
@@ -141,28 +139,7 @@ export default function Payment({ orderDetailId,amount,userId }: prop) {
                   className="flex flex-col items-center justify-center h-full w-full border-2 border-gray-300 border-dashed rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100 transition-colors duration-200"
                 >
                   <div className="flex flex-col h-full w-full items-center justify-center pt-5 pb-6">
-                    <svg
-                      className="w-8 h-8 mb-4 text-gray-500"
-                      aria-hidden="true"
-                      xmlns="http://www.w3.org/2000/svg"
-                      fill="none"
-                      viewBox="0 0 20 16"
-                    >
-                      <path
-                        stroke="currentColor"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                        d="M13 13h3a3 3 0 0 0 0-6h-.025A5.56 5.56 0 0 0 16 6.5 5.5 5.5 0 0 0 5.207 5.021C5.137 5.017 5.071 5 5 5a4 4 0 0 0 0 8h2.167M10 15V6m0 0L8 8m2-2 2 2"
-                      />
-                    </svg>
-                    <p className="mb-2 text-sm text-gray-500">
-                      <span className="font-semibold">Click to upload</span> or
-                      drag and drop
-                    </p>
-                    <p className="text-xs text-gray-500">
-                      SVG, PNG, JPG or GIF (MAX. 120x120px)
-                    </p>
+                    <UploadPrompt hint="SVG, PNG, JPG or GIF (MAX. 120x120px)" />
                   </div>
                   <input
                     accept="image/*"

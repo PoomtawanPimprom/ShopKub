@@ -1,4 +1,4 @@
-import { z, ZodSchema } from "zod";
+import { z } from "zod";
 import bankList from '@/json/bankList';
 
 // สร้าง array ของชื่อธนาคารในภาษาอังกฤษและไทยจาก bankList
@@ -7,11 +7,11 @@ const thaiBankNames = bankList.map(bank => bank.thName);
 const allBankNames = [...engBankNames, ...thaiBankNames];
 
 
-export function validateWithZod<T>(schema: ZodSchema<T>, data: unknown) {
+export function validateWithZod<T>(schema: z.ZodType<T>, data: unknown) {
     const result = schema.safeParse(data);
     //case error
     if (!result.success) {
-        const errors = result.error.errors.reduce((acc, error) => {
+        const errors = result.error.issues.reduce((acc, error) => {
             const field = error.path[0] as string; // ใช้ path[0] เป็นชื่อฟิลด์
             acc[field] = { message: error.message }; // เก็บข้อความข้อผิดพลาด
             return acc;

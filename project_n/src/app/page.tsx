@@ -99,7 +99,7 @@ export default async function Home(
                 </div>
                 <div className="text-center py-10">
                   <p className="text-xl text-gray-600">
-                    ไม่พบสินค้าที่คุณค้นหา "{search}"
+                    ไม่พบสินค้าที่คุณค้นหา &quot;{search}&quot;
                   </p>
                 </div>
               </>)

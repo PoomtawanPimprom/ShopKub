@@ -21,7 +21,6 @@ export default function Complete() {
 
   const fecthdata = async () => {
     const data = await GetAllOrderItemsComplete(user!.id);
-    console.log(data);
     setOrderDetailComplete(data);
   };
 

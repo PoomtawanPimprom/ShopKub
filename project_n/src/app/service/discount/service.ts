@@ -1,79 +1,37 @@
+import { fetchJson } from "../request";
 
-export async function getPromotionEnadleAll(){
-    const res = await fetch(`/api/discount/checkEnable`, {
-        method: 'GET',
-        headers: {
-            "Content-Type": "application/json"
-        }
-    });
-    return res.json();
+const API_URL = "/api/discount";
+
+export async function getPromotionEnadleAll() {
+  const res = await fetchJson("GET", `${API_URL}/checkEnable`);
+  return res.json();
 }
 
-// Get all
-export async function getPromotionAll(){
-    const res = await fetch(`/api/discount`, {
-        method: 'GET',
-        headers: {
-            "Content-Type": "application/json"
-        }
-    });
-    return res.json();
+export async function getPromotionAll() {
+  const res = await fetchJson("GET", API_URL);
+  return res.json();
 }
 
-// Get by id
-export async function getPromotionById(id: Number){
-    const res = await fetch(`/api/discount/${id}`, {
-        method: 'GET',
-        headers: {
-            "Content-Type": "application/json"
-        }
-    });
-    return res.json();
+export async function getPromotionById(id: Number) {
+  const res = await fetchJson("GET", `${API_URL}/${id}`);
+  return res.json();
 }
 
-export const createPromotion = async (data: any) => {
-    try {
-        const res = await fetch(`/api/discount`, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-            },
-            body: JSON.stringify(data),
-        });
-
-        if (!res.ok) {
-            throw new Error('Failed to create discount');
-        }
-
-    } catch (error) {
-        console.error("Error creating discount:", error);
-        throw error;
-    }
+export const createPromotion = async (data: unknown) => {
+  const res = await fetchJson("POST", API_URL, data);
+  if (!res.ok) {
+    throw new Error("Failed to create discount");
+  }
 };
 
+export async function updatePromotionById(id: number, updatedData: unknown) {
+  const res = await fetchJson("PUT", `${API_URL}/${id}`, updatedData);
+  if (!res.ok) {
+    throw new Error("Failed to update discount");
+  }
+  return res.json();
+}
 
-
-// Update by id
-export async function updatePromotionById(id: number, updatedData: any) {
-    const response = await fetch(`/api/discount/${id}`, {
-        method: "PUT",
-        headers: {
-            "Content-Type": "application/json",
-        },
-        body: JSON.stringify(updatedData),
-    });
-
-    if (!response.ok) {
-        throw new Error("Failed to update discount");
-    }
-    return await response.json();
-};
-
-export async function deletePromotionById(id: Number){
-    const res = await fetch(`/api/discount/${id}`, {
-        method: 'DELETE',
-        headers: {
-            "Content-Type": "application/json"
-        }
-    });
+export async function deletePromotionById(id: Number) {
+  await fetchJson("DELETE", `${API_URL}/${id}`);
 }

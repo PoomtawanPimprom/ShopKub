@@ -1,35 +1,21 @@
-// GET /api/withdrawal-request/store/:storeId
-import { NextRequest, NextResponse } from "next/server";
-import { PrismaClient } from '@prisma/client'
+import { NextResponse } from "next/server";
+import { jsonError, withErrorHandler } from "@/lib/api/routeHandler";
+import prisma from "@/lib/prisma/db";
 
-const prisma = new PrismaClient()
-// show history 
-export async function GET(req: NextRequest, props: { params: Promise<{ storeId: string }> }) {
-  const params = await props.params;
-  const storeId = parseInt(params.storeId);
-
-  try {
+// Withdrawal history of a store
+export const GET = withErrorHandler<{ storeId: string }>(
+  async (_request, { storeId }) => {
     const history = await prisma.withdrawalRequest.findMany({
-      where: { storeId },
-      omit:{id:true},
+      where: { storeId: parseInt(storeId) },
+      omit: { id: true },
       include: {
         status: true,
-        bookBank:true,
-        approvedBy: {
-          select: {
-            id: true,
-            name: true,
-          },
-        },
+        bookBank: true,
+        approvedBy: { select: { id: true, name: true } },
       },
-      orderBy: {
-        createdAt: "desc",
-      },
+      orderBy: { createdAt: "desc" },
     });
-
     return NextResponse.json({ success: true, data: history });
-  } catch (err) {
-    console.error(err);
-    return NextResponse.json({ success: false, error: "Fetch failed" }, { status: 500 });
-  }
-}
+  },
+  jsonError({ success: false, error: "Fetch failed" })
+);

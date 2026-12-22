@@ -1,34 +1,28 @@
-import { PrismaClient } from '@prisma/client'
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from "next/server";
+import { withErrorHandler } from "@/lib/api/routeHandler";
+import { OrderItemStatusId, OrderStatusId } from "@/lib/constants";
+import prisma from "@/lib/prisma/db";
 
-const prisma = new PrismaClient()
+// id = orderDetailId
+export const PUT = withErrorHandler<{ id: string }>(async (_request, { id }) => {
+  const orderDetailId = Number(id);
 
-export async function PUT(request: NextRequest, props: { params: Promise<{ id: string}>}) {
-    const params = await props.params;
-    const orderDetailId  = Number(params.id);
-    try {
-        // update order detail to status cancel
-         const orderDetail = await prisma.orderDetail.update({
-            where:{id: orderDetailId },
-            data:{
-                orderStatusId:3
-            }
-        })
-        // update order items to status cancel
-         await prisma.orderItem.updateMany({
-            where:{orderDetailId:orderDetailId},
-            data:{orderItemStatusId:4}
-         })
-        //check if this order detail has use discount.it will be remove discountId
-         if(orderDetail.discountId !== null){      
-             await prisma.orderDetail.update({
-                where:{ id: orderDetailId},
-                data:{ discountId: null}
-             })
-         }
-        return NextResponse.json({ message: "ยกเลิกรายการสำเร็จ" }, { status: 200 });
-    } catch (error: any) {
-        console.error(error.message)
-        return new NextResponse(error instanceof Error ? error.message : String(error), { status: 500 })
-    }
-}
+  const orderDetail = await prisma.orderDetail.update({
+    where: { id: orderDetailId },
+    data: { orderStatusId: OrderStatusId.Cancelled },
+  });
+  await prisma.orderItem.updateMany({
+    where: { orderDetailId },
+    data: { orderItemStatusId: OrderItemStatusId.Cancelled },
+  });
+
+  // Detach the discount so the user can use it again.
+  if (orderDetail.discountId !== null) {
+    await prisma.orderDetail.update({
+      where: { id: orderDetailId },
+      data: { discountId: null },
+    });
+  }
+
+  return NextResponse.json({ message: "ยกเลิกรายการสำเร็จ" }, { status: 200 });
+});

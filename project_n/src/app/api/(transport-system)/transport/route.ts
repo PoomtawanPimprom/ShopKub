@@ -1,27 +1,23 @@
-import { Prisma, PrismaClient } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
+import { textError, withErrorHandler } from "@/lib/api/routeHandler";
+import prisma from "@/lib/prisma/db";
 
-const prisma = new PrismaClient();
+export const GET = withErrorHandler(async () => {
+  const transports = await prisma.transport.findMany();
+  return NextResponse.json(transports, { status: 200 });
+});
 
-export async function GET(req: NextRequest) {
-    try {
-        const data = await prisma.transport.findMany()
-        return NextResponse.json(data, { status: 200 });
-    } catch (error: any) {
-        console.error(error.message)
-        return new NextResponse(error instanceof Error ? error.message : String(error), { status: 500 })
-    }
-}
-
-export async function POST(req: NextRequest) {
-    const { providerName, transportPrice } = await req.json();
-    try {
-        await prisma.transport.create({
-            data: { providerName, transportPrice: Number(transportPrice) }
-        })
-        return NextResponse.json({ message: "create transport successfully" }, { status: 200 });
-    } catch (error: any) {
-        console.error(error.message)
-        return new NextResponse(error instanceof Error ? error.message : String(error), { status: 500 })
-    }
+export async function POST(request: NextRequest) {
+  const { providerName, transportPrice } = await request.json();
+  try {
+    await prisma.transport.create({
+      data: { providerName, transportPrice: Number(transportPrice) },
+    });
+    return NextResponse.json(
+      { message: "create transport successfully" },
+      { status: 200 }
+    );
+  } catch (error) {
+    return textError(error);
+  }
 }

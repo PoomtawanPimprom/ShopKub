@@ -1,7 +1,6 @@
 import { reivewInterface } from "@/app/interface/reviewInterface";
 import ImageSkeletion from "./ImageSkeletion";
 import Image from "next/image";
-import { generateKey } from "@/lib/utils";
 
 type prop = {
   reviews: reivewInterface[];

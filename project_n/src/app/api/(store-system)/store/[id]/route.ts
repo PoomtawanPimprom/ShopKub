@@ -1,111 +1,54 @@
-import { PrismaClient } from "@prisma/client";
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
+import { withErrorHandler } from "@/lib/api/routeHandler";
+import prisma from "@/lib/prisma/db";
 
-const prisma = new PrismaClient();
+export const GET = withErrorHandler<{ id: string }>(async (_request, { id }) => {
+  const store = await prisma.store.findUnique({
+    where: { id: Number(id) },
+    include: { user: true },
+  });
+  return NextResponse.json(store);
+});
 
-export async function GET(
-  request: NextRequest,
-  props: { params: Promise<{ id: string }> }
-) {
-  const params = await props.params;
-  try {
-    const id = Number(params.id);
-    const data = await prisma.store.findUnique({
-      where: { id },
-      include: { user: true },
-    });
-    return NextResponse.json(data);
-  } catch (error) {
-    return new NextResponse(
-      error instanceof Error ? error.message : String(error),
-      { status: 500 }
+export const PUT = withErrorHandler<{ id: string }>(async (request, { id }) => {
+  const {
+    name,
+    description,
+    imageLogoURL,
+    imageLogoFileName,
+    imageBackgroundURL,
+    imageBgFileName,
+  } = await request.json();
+
+  // NOTE: this rejects names that no store uses yet, although the message says "already used".
+  const storeWithName = await prisma.store.findUnique({
+    where: { name },
+    select: { name: true },
+  });
+  if (!storeWithName) {
+    return NextResponse.json(
+      { succes: false, message: "ชื่อร้านนี้ถูกใช้แล้ว" },
+      { status: 400 }
     );
   }
-}
 
-export async function PUT(
-  request: NextRequest,
-  props: { params: Promise<{ id: string }> }
-) {
-  const params = await props.params;
-  try {
-    const id = Number(params.id);
-    const {
-      name,
-      description,
-      imageLogoURL,
-      imageLogoFileName,
-      imageBackgroundURL,
-      imageBgFileName,
-    } = await request.json();
+  // Images are only replaced when both the logo and the background are sent.
+  const hasAllImages =
+    imageLogoURL && imageLogoFileName && imageBackgroundURL && imageBgFileName;
+  const images = hasAllImages
+    ? { imageLogoURL, imageLogoFileName, imageBackgroundURL, imageBgFileName }
+    : {};
 
-    const checkStoreName = await prisma.store.findUnique({
-      where: { name: name },
-      select: {
-        name: true,
-      },
-    });
+  const store = await prisma.store.update({
+    where: { id: Number(id) },
+    data: { name, description, ...images },
+  });
+  return NextResponse.json(store);
+});
 
-    if (!checkStoreName) {
-      return NextResponse.json(
-        { succes: false, message: "ชื่อร้านนี้ถูกใช้แล้ว" },
-        { status: 400 }
-      );
-    }
-
-    if (
-      !imageLogoURL ||
-      !imageLogoFileName ||
-      !imageBackgroundURL ||
-      !imageBgFileName
-    ) {
-      const data = await prisma.store.update({
-        where: { id: id },
-        data: {
-          name,
-          description,
-        },
-      });
-      return NextResponse.json(data);
-    }
-
-    const data = await prisma.store.update({
-      where: { id: id },
-      data: {
-        name,
-        description,
-
-        imageLogoURL,
-        imageLogoFileName,
-        imageBackgroundURL,
-        imageBgFileName,
-      },
-    });
-    return NextResponse.json(data);
-  } catch (error: any) {
-    console.log(error.message);
-    return new NextResponse(
-      error instanceof Error ? error.message : String(error),
-      { status: 500 }
-    );
-  }
-}
-
-export async function DELETE(
-  request: NextRequest,
-  props: { params: Promise<{ id: string }> }
-) {
-  const params = await props.params;
-  const storeId = Number(params.id);
-  try {
-    const data = await prisma.store.delete({
-      where: { id: storeId },
-    });
+export const DELETE = withErrorHandler<{ id: string }>(
+  async (_request, { id }) => {
+    await prisma.store.delete({ where: { id: Number(id) } });
     return NextResponse.json("deleted successfully", { status: 200 });
-  } catch (error) {
-    return new NextResponse(
-      error instanceof Error ? error.message : String(error),
-      { status: 500 }
-    );
   }
-}
+);

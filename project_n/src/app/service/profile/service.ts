@@ -1,26 +1,16 @@
-import { userInterface } from "@/app/interface/userInterface";
+import { fetchJson } from "../request";
 
-export async function getUserById(id: number){
-    const res = await fetch(`/api/profile/${id}`, {
-        method: 'GET',
-        headers: {
-            "Content-Type": "application/json"
-        }
-    });
-    return res.json();
+const API_URL = "/api/profile";
+
+export async function getUserById(id: number) {
+  const res = await fetchJson("GET", `${API_URL}/${id}`);
+  return res.json();
 }
 
-export async function updateUserById(id: number, updatedData: any) {
-    const response = await fetch(`/api/profile/${id}`, {
-        method: "PUT",
-        headers: {
-            "Content-Type": "application/json",
-        },
-        body: JSON.stringify(updatedData),
-    });
-
-    if (!response.ok) {
-        throw new Error("Failed to update user");
-    }
-    return await response.json();
-};
+export async function updateUserById(id: number, updatedData: unknown) {
+  const res = await fetchJson("PUT", `${API_URL}/${id}`, updatedData);
+  if (!res.ok) {
+    throw new Error("Failed to update user");
+  }
+  return res.json();
+}

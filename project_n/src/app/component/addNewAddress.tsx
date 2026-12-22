@@ -2,9 +2,9 @@ import { DialogHeader } from '@/app/components/ui/dialog'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@radix-ui/react-dialog'
 import React, { useState } from 'react'
 import { userAddressInterface } from '../interface/userAddressInterface'
-import { createAddress, updateUserAddress } from '../service/address/service'
+import { createAddress } from '../service/address/service'
 
-export default function addNewAddress() {
+export default function AddNewAddress() {
     const [updateAddressData, setUpdateAddressData] = useState<userAddressInterface>({
         id: 0,
         fullName: '',
@@ -28,9 +28,7 @@ export default function addNewAddress() {
     };
 
     const addDataAddress = async (e: React.FormEvent) => {
-        // console.log(updateAddressData)
         createAddress(updateAddressData);
-        // fetchAddressData();
     }
 
     return (

@@ -1,7 +1,6 @@
 import { orderDetailInterface } from "@/app/interface/orderDetailInterface";
 import { orderItemInterface } from "@/app/interface/orderItemInterface";
 import { paymentInterface } from "@/app/interface/payment";
-import { productInterface } from "@/app/interface/productInterface";
 import { userInterface } from "@/app/interface/userInterface";
 import { convertToThaiTime } from "@/lib/utils";
 import {

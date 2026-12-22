@@ -1,8 +1,8 @@
 "use client";
 import Input from "@/app/component/Input";
 import { useToast } from "@/hooks/use-toast";
+import { FieldErrors, getFieldErrors } from "@/app/component/formErrors";
 import { LoginSchema, validateWithZod } from "@/lib/zod/Schema";
-import { Eye, EyeOff } from "lucide-react";
 import { signIn } from "next-auth/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -15,9 +15,7 @@ const LoginPage = () => {
   const [password, setPassword] = useState("");
   const [loading,setLoading] = useState(false);
 
-  const [error, setError] = useState<{
-    [key: string]: { message: string };
-  } | null>(null);
+  const [error, setError] = useState<FieldErrors | null>(null);
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,12 +37,10 @@ const LoginPage = () => {
         router.push("/");
 
       },1000)
-    } catch (error: any) {
-
+    } catch (error) {
       //handle validation errors from zod
-      if (error.fieldErrors) {
-        setError(error.fieldErrors);
-      }
+      const fieldErrors = getFieldErrors(error);
+      if (fieldErrors) setError(fieldErrors);
     } finally{
       setLoading(false);
     }

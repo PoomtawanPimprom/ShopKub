@@ -7,6 +7,7 @@ import ModalReportForm from "../../report/component/modalReportForm";
 import LikeButtonProductPage from "./LikeButton";
 import { productInterface } from "@/app/interface/productInterface";
 import Description from "./Desription";
+import { getErrorMessage } from "@/app/component/formErrors";
 import { createCart } from "@/app/service/cart/service";
 import { useSession } from "next-auth/react";
 import { useToast } from "@/hooks/use-toast";
@@ -73,13 +74,12 @@ export default function SelectToCart({
       toast({
         description: "เพิ่มสินค้าเข้าตะกร้าเรียบร้อยแล้ว",
       });
-    } catch (error:any) {
-      if(error.message){
-        toast({
-          description: error.message
-        })
+    } catch (error) {
+      console.error("Error adding product to cart:", error);
+      const message = getErrorMessage(error);
+      if (message) {
+        toast({ description: message });
       }
-      console.log(error);
     }
   };
 

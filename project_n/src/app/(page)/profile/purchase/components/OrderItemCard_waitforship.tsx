@@ -1,5 +1,18 @@
+import { orderItemInterface } from "@/app/interface/orderItemInterface";
+import { productInterface } from "@/app/interface/productInterface";
+
+/** Ordered product together with the details of its order item. */
+export type WaitForShipProduct = productInterface &
+  Pick<
+    orderItemInterface,
+    "quantity" | "color" | "size" | "updatedAt" | "orderItemStatusId"
+  > & {
+    orderItemId: number;
+    total: number;
+  };
+
 interface prop {
-  product: any;
+  product: WaitForShipProduct;
 }
 
 export default function OrderItemCard_waitforship({ product }: prop) {

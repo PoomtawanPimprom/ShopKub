@@ -1,103 +1,93 @@
-import { PrismaClient } from '@prisma/client'
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from "next/server";
+import { withErrorHandler } from "@/lib/api/routeHandler";
+import prisma from "@/lib/prisma/db";
 
-const prisma = new PrismaClient();
+const BEST_SELLER_LIMIT = 5;
+const LOW_STOCK_THRESHOLD = 10;
 
-export async function GET(request: NextRequest, props: { params: Promise<{ id: string }> }) {
-    const params = await props.params;
-    try {
-        const storeId = Number(params.id);
+const ordersOfStore = (storeId: number) => ({
+  OrderItem: { some: { storeId } },
+});
 
-        if (isNaN(storeId)) {
-            return new NextResponse("Invalid store ID", { status: 400 });
-        }
-
-        // 1. ยอดขายรวม (Total Revenue)
-        const orderDetails = await prisma.orderDetail.findMany({
-            where: {
-              OrderItem: {
-                some: {
-                  storeId: storeId,
-                },
-              },
-            },
-            select: {
-              total: true,
-              transport: {
-                select: {
-                  transportPrice: true,
-                },
-              },
-            },
-          });
-          const totalRevenue = orderDetails.reduce((sum, order) => {
-            const net = (order.total ?? 0) - (order.transport?.transportPrice ?? 0);
-            return sum + net;
-          }, 0);
-
-        // 2. จำนวนออเดอร์ (Total Orders)
-        const totalOrders = await prisma.orderDetail.count({
-            where: {
-                OrderItem: { some: { storeId } },
-            },
-        });
-
-        // 3. สินค้าขายดี (Best Selling Products)
-        const bestSellingProducts = await prisma.orderItem.groupBy({
-            by: ['productId'],
-            where: { storeId },
-            _sum: { quantity: true },
-            orderBy: { _sum: { quantity: 'desc' } },
-            take: 5,
-          });
-          
-          const productIds = bestSellingProducts.map((item) => item.productId);
-          
-          const products = await prisma.product.findMany({
-            where: { id: { in: productIds } },
-            select: { id: true, name: true },
-          });
-          
-          // รวมข้อมูลสินค้าเข้าไปใน bestSellingProducts
-          const bestSellingProductsWithNames = bestSellingProducts.map((item) => ({
-            ...item,
-            name: products.find((p) => p.id === item.productId)?.name || "ไม่พบชื่อสินค้า",
-          }));
-          
-          
-
-        // 4. สินค้าคงเหลือ (Low Stock Alert)
-        const lowStockProducts = await prisma.inventory.findMany({
-            where: {
-                quantity: { lte: 10 }, // สินค้าที่เหลือน้อยกว่า 10 ชิ้น
-                product: { storeID: storeId }, // ดึงเฉพาะสินค้าของร้านนี้
-            },
-            select: {
-                id: true,
-                product: { select: { name: true } },
-                quantity: true,
-            },
-        });
-
-        // 5. ยอดขายรายวัน / รายเดือน / รายปี (Sales Chart)
-        const salesData = await prisma.orderDetail.groupBy({
-            by: ['createdAt'],
-            where: {
-                OrderItem: { some: { storeId } },
-            },
-            _sum: { total: true },
-            orderBy: { createdAt: 'asc' },
-        });
-
-        return NextResponse.json({
-            totalRevenue: totalRevenue || 0,
-            totalOrders,
-            bestSellingProductsWithNames,
-            lowStockProducts,
-            salesData,
-        }, { status: 200 });
-
-    } catch (error) {
-        return new NextResponse(error instanceof Error ? error.message : String(error), { status: 500 });
-    }
+/** Sum of the order totals without their shipping cost. */
+async function getTotalRevenue(storeId: number): Promise<number> {
+  const orders = await prisma.orderDetail.findMany({
+    where: ordersOfStore(storeId),
+    select: {
+      total: true,
+      transport: { select: { transportPrice: true } },
+    },
+  });
+  const revenue = orders.reduce((sum, order) => {
+    const net = (order.total ?? 0) - (order.transport?.transportPrice ?? 0);
+    return sum + net;
+  }, 0);
+  return revenue || 0;
 }
+
+function countOrders(storeId: number) {
+  return prisma.orderDetail.count({ where: ordersOfStore(storeId) });
+}
+
+async function getBestSellingProducts(storeId: number) {
+  const bestSellers = await prisma.orderItem.groupBy({
+    by: ["productId"],
+    where: { storeId },
+    _sum: { quantity: true },
+    orderBy: { _sum: { quantity: "desc" } },
+    take: BEST_SELLER_LIMIT,
+  });
+  const products = await prisma.product.findMany({
+    where: { id: { in: bestSellers.map((item) => item.productId) } },
+    select: { id: true, name: true },
+  });
+
+  return bestSellers.map((item) => ({
+    ...item,
+    name:
+      products.find((product) => product.id === item.productId)?.name ||
+      "ไม่พบชื่อสินค้า",
+  }));
+}
+
+function getLowStockProducts(storeId: number) {
+  return prisma.inventory.findMany({
+    where: {
+      quantity: { lte: LOW_STOCK_THRESHOLD },
+      product: { storeID: storeId },
+    },
+    select: {
+      id: true,
+      product: { select: { name: true } },
+      quantity: true,
+    },
+  });
+}
+
+/** Order totals by creation time, for the sales chart. */
+function getSalesData(storeId: number) {
+  return prisma.orderDetail.groupBy({
+    by: ["createdAt"],
+    where: ordersOfStore(storeId),
+    _sum: { total: true },
+    orderBy: { createdAt: "asc" },
+  });
+}
+
+export const GET = withErrorHandler<{ id: string }>(async (_request, { id }) => {
+  const storeId = Number(id);
+  if (isNaN(storeId)) {
+    return new NextResponse("Invalid store ID", { status: 400 });
+  }
+
+  return NextResponse.json(
+    {
+      totalRevenue: await getTotalRevenue(storeId),
+      totalOrders: await countOrders(storeId),
+      bestSellingProductsWithNames: await getBestSellingProducts(storeId),
+      lowStockProducts: await getLowStockProducts(storeId),
+      salesData: await getSalesData(storeId),
+    },
+    { status: 200 }
+  );
+});

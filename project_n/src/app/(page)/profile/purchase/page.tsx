@@ -5,49 +5,21 @@ import { getUserById } from "@/app/service/profile/service";
 import { userInterface } from "@/app/interface/userInterface";
 
 import MenuLeft from "../menuleft";
-import ToPay from "./components/toPay";
+import { createEmptyUser } from "../emptyUser";
 import Complete from "./components/complete";
 import Cancelled from "./components/cancelled";
 import WaitforShip from "./components/waitforShip";
 
-import { GetAllOrderDetailToPay } from "@/app/service/orderItem/service";
-
-import { orderDetailInterface } from "@/app/interface/orderDetailInterface";
-
 export default function MyPurchase() {
   const { data: session } = useSession();
   const [activeTab, setActiveTab] = useState("WAIT_FOR_SHIP");
-  // const [OrderDetailToPay, setOrderDetailToPay] = useState<orderDetailInterface[]>(
-  //   []
-  // );
-  const [userData, setUserData] = useState<userInterface>({
-    id: 0,
-    name: "",
-    username: "",
-    password: "",
-    email: "",
-    mobile: "",
-    birthdate: new Date(),
-    profile: "",
-    saler: false,
-    genderId: 0,
-    roleId: 0,
-    userStatusId: 0,
-    resetToken: "",
-    resetTokenExp: new Date(),
-  });
+  const [userData, setUserData] = useState<userInterface>(createEmptyUser);
 
   const tabs = [
-    // { id: "TO_PAY", label: "ต้องชำระ" },
     { id: "WAIT_FOR_SHIP", label: "รอทางร้านจัดส่ง" },
     { id: "COMPLETE", label: "สินค้าได้จัดส่งแล้ว" },
     { id: "CANCELLED", label: "รายการที่ถูกยกเลิก" },
   ];
-  // const fecthOrderDetailToPay = async () => {
-  //   const data = await GetAllOrderDetailToPay(Number(session?.user.id));
-  //   setOrderDetailToPay(data);
-  //   console.log(data)
-  // };
 
   const fetchUserData = async () => {
     const res = await getUserById(Number(session?.user.id));
@@ -55,8 +27,6 @@ export default function MyPurchase() {
   };
   const renderContent = () => {
     switch (activeTab) {
-      // case "TO_PAY":
-      //   return <ToPay OrderDetailToPay={OrderDetailToPay} refesh={fecthOrderDetailToPay}/>;
       case "WAIT_FOR_SHIP":
         return <WaitforShip />;
       case "COMPLETE":
@@ -70,7 +40,6 @@ export default function MyPurchase() {
 
   useEffect(() => {
     fetchUserData();
-    // fecthOrderDetailToPay();
   }, [session]);
 
   return (

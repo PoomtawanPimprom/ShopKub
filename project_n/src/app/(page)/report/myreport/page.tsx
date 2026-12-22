@@ -1,6 +1,6 @@
 import { getServerSession } from "next-auth";
 import TabelAllReport from "../component/tabelAllReport";
-import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { authOptions } from "@/lib/authOptions";
 import { redirect } from "next/navigation";
 import prisma from "@/lib/prisma/db";
 import { reportInterface } from "@/app/interface/reportInterface";

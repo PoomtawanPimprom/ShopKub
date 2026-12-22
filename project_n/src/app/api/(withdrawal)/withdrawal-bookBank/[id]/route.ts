@@ -1,94 +1,69 @@
 import { NextRequest, NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
+import {
+  jsonError,
+  withErrorHandler,
+  type RouteContext,
+} from "@/lib/api/routeHandler";
+import prisma from "@/lib/prisma/db";
 
-const prisma = new PrismaClient();
+// Same message for every method; clients may depend on it.
+const requestFailed = jsonError({ success: false, error: "Approval failed" });
 
-export async function GET(
-  req: NextRequest,
-  props: { params: Promise<{ id: string }> }
-) {
-  const params = await props.params;
-  const userId = Number(params.id);
-  try {
-    const bookBank = await prisma.withdrawalBookBank.findMany({
-      where: { userId, delete: false },
-      omit: { delete: true },
-    });
+// Book banks of a user (id = userId)
+export const GET = withErrorHandler<{ id: string }>(async (_request, { id }) => {
+  const bookBank = await prisma.withdrawalBookBank.findMany({
+    where: { userId: Number(id), delete: false },
+    omit: { delete: true },
+  });
+  return NextResponse.json({ success: true, bookBank });
+}, requestFailed);
 
-    return NextResponse.json({ success: true, bookBank });
-  } catch (err) {
-    console.error(err);
-    return NextResponse.json(
-      { success: false, error: "Approval failed" },
-      { status: 500 }
-    );
-  }
-}
-
+// id = bookBankId; empty fields keep their current value
 export async function PUT(
-  req: NextRequest,
-  props: { params: Promise<{ id: string }> }
+  request: NextRequest,
+  { params }: RouteContext<{ id: string }>
 ) {
-  const params = await props.params;
-  const id = Number(params.id);
+  const id = Number((await params).id);
   const { accountNumber, accountName, bankName, bookBankTypeId } =
-    await req.json();
+    await request.json();
+
   try {
-    //already have?
-    const book = await prisma.withdrawalBookBank.findFirst({
-      where: {
-        id,
-      },
+    const bookBank = await prisma.withdrawalBookBank.findFirst({
+      where: { id },
     });
-    if (!book) {
+    if (!bookBank) {
       return NextResponse.json(
-        { success: false, message: `ไม่พบข้อมูล` },
+        { success: false, message: "ไม่พบข้อมูล" },
         { status: 404 }
       );
     }
 
     await prisma.withdrawalBookBank.update({
-      data: {
-        accountNumber: accountNumber ? accountNumber : book.accountNumber,
-        accountName: accountName ? accountName : book.accountName,
-        bankName: bankName ? bankName : book.bankName,
-        bookBankTypeId: bookBankTypeId ? bookBankTypeId : book.bookBankTypeId,
-      },
       where: { id },
-      omit: { id: true },
+      data: {
+        accountNumber: accountNumber || bookBank.accountNumber,
+        accountName: accountName || bookBank.accountName,
+        bankName: bankName || bookBank.bankName,
+        bookBankTypeId: bookBankTypeId || bookBank.bookBankTypeId,
+      },
     });
-
-    return NextResponse.json({ success: true, message: `อัพเดทสำเร็จ` });
-  } catch (err) {
-    console.error(err);
-    return NextResponse.json(
-      { success: false, error: "Approval failed" },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: true, message: "อัพเดทสำเร็จ" });
+  } catch (error) {
+    return requestFailed(error);
   }
 }
 
-export async function DELETE(
-  req: NextRequest,
-  props: { params: Promise<{ id: string }> }
-) {
-  const params = await props.params;
-  const id = Number(params.id);
-  try {
+// Soft delete (id = bookBankId)
+export const DELETE = withErrorHandler<{ id: string }>(
+  async (_request, { id }) => {
     await prisma.withdrawalBookBank.update({
-      where: { id },
+      where: { id: Number(id) },
       data: { delete: true },
     });
-
     return NextResponse.json({
       success: true,
-      message: `ลบข้อมูลสมุดบัญชีเสร็จสิ้น`,
+      message: "ลบข้อมูลสมุดบัญชีเสร็จสิ้น",
     });
-  } catch (err) {
-    console.error(err);
-    return NextResponse.json(
-      { success: false, error: "Approval failed" },
-      { status: 500 }
-    );
-  }
-}
+  },
+  requestFailed
+);

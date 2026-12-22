@@ -19,7 +19,7 @@ import TableHead from "@/app/component/table/TableHead";
 import TableBody from "@/app/component/table/TableBody";
 import TableData from "@/app/component/table/Tabledata";
 
-const inventoryByStoreIdPage = (props: { params: Promise<{ id: number }> }) => {
+const InventoryByStoreIdPage = (props: { params: Promise<{ id: number }> }) => {
   const params = use(props.params);
   const router = useRouter();
   const storeId = Number(params.id);
@@ -177,8 +177,8 @@ const inventoryByStoreIdPage = (props: { params: Promise<{ id: number }> }) => {
                 <TableData className=" px-2 py-4 text-center">
                   <input
                     type="checkbox"
-                    checked={selectedIds.includes(item.id)}
-                    onChange={(e) => handleCheckboxChange(item.id, e.target.checked)}
+                    checked={selectedIds.includes(item.id!)}
+                    onChange={(e) => handleCheckboxChange(item.id!, e.target.checked)}
                   />
                 </TableData>
                 <th
@@ -210,4 +210,4 @@ const inventoryByStoreIdPage = (props: { params: Promise<{ id: number }> }) => {
   );
 };
 
-export default inventoryByStoreIdPage;
+export default InventoryByStoreIdPage;

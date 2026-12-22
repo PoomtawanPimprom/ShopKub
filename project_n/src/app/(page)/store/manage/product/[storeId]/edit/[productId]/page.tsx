@@ -1,7 +1,7 @@
 "use client";
 
-import { inventoryInterface } from "@/app/interface/inventoryInterface";
 import { productInterface } from "@/app/interface/productInterface";
+import { inventoryInterface } from "@/app/interface/inventoryInterface";
 import {
   deleteInventoryByInventoryId,
   getInventoriesByProductId,
@@ -14,54 +14,77 @@ import {
 import Image from "next/image";
 import { useToast } from "@/hooks/use-toast";
 import React, { useEffect, useState, use } from "react";
-import { IoMdClose } from "react-icons/io";
 import ModalDelete from "./ModalDelete";
 import { v4 } from "uuid";
 import { extractFileNameFromUrl, storage } from "@/lib/firebase/firebase";
 import { deleteObject, ref, uploadBytes } from "firebase/storage";
 import Form from "@/app/component/Form";
+import { FieldErrors } from "@/app/component/formErrors";
 import Input from "@/app/component/Input";
+import UploadPrompt from "@/app/component/UploadPrompt";
 import { productSchema, validateWithZod } from "@/lib/zod/Schema";
 import { useSession } from "next-auth/react";
 import StoreSideBar from "../../../../StoreSideBar";
+import AddInventoryRowButton from "../../../component/AddInventoryRowButton";
+import InventoryInput from "../../../component/InventoryInput";
+import RemoveImageButton from "../../../component/RemoveImageButton";
+import {
+  createEmptyInventoryRow,
+  InventoryField,
+  InventoryRow,
+  MAX_PRODUCT_IMAGES,
+  reportProductFormError,
+  TOO_MANY_IMAGES_MESSAGE,
+  updateInventoryRowAt,
+} from "../../../component/productForm";
 
-interface ProductImage {
-  [key: string]: string;
-}
+/** Uploads an image to Firebase and returns its public URL. */
+const uploadProductImage = async (image: File, storeId?: number) => {
+  const refPath = `products/${storeId}/${v4()}`;
+  await uploadBytes(ref(storage, refPath), image);
+  return `https://firebasestorage.googleapis.com/v0/b/${
+    storage.app.options.storageBucket
+  }/o/${encodeURIComponent(refPath)}?alt=media`;
+};
 
-export default function editProductpage(props: {
+// ฟังก์ชันลบรูปภาพจาก Firebase
+const deleteProductImages = async (imageUrls: string[]) => {
+  try {
+    await Promise.all(
+      imageUrls.map((imageUrl) => {
+        const fileName = extractFileNameFromUrl("products", imageUrl);
+        return deleteObject(ref(storage, `products/${fileName}`));
+      })
+    );
+  } catch (error) {
+    console.error("Error deleting uploaded images", error);
+  }
+};
+
+export default function EditProductPage(props: {
   params: Promise<{ productId: number ,storeId:number}>;
 }) {
-  const {data:session} = useSession()
+  const { data: session } = useSession();
   const params = use(props.params);
   const ProductId = params.productId;
   const { toast } = useToast();
-  //modal
   const [openDeleteModal, setOpenDeleteModal] = useState(false);
 
-  //state
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<{
-    [key: string]: { message: string };
-  } | null>(null);
+  const [error, setError] = useState<FieldErrors | null>(null);
   const [errorImage, setErrorImage] = useState("");
-  //data
-  const [product, setProduct] = useState<productInterface>();
 
-  //Product
+  //product
+  const [product, setProduct] = useState<productInterface>();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState<number>(0);
+  const [inventories, setInventories] = useState<InventoryRow[]>([]);
 
   //image
-  const [oldImages, setOldImages] = useState<string[]>([]);
-  const [oldImagesURL, setOldImagesURL] = useState<string[]>([]);
+  const [savedImages, setSavedImages] = useState<string[]>([]); // as stored in the product
+  const [oldImages, setOldImages] = useState<string[]>([]); // saved images the user kept
   const [newImages, setNewImages] = useState<File[]>([]);
-  const MAX_FILES = 5;
-
-  //inventory
-  const [inventories, setInventories] = useState<inventoryInterface[]>([]);
-
 
   //image upload
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -70,8 +93,8 @@ export default function editProductpage(props: {
     const files = Array.from(e.target.files);
     const totalImages = oldImages.length + newImages.length + files.length;
 
-    if (totalImages > MAX_FILES) {
-      setErrorImage("สามารถอัพโหลดรูปได้สูงสุด 5 รูปเท่านั้น");
+    if (totalImages > MAX_PRODUCT_IMAGES) {
+      setErrorImage(TOO_MANY_IMAGES_MESSAGE);
       return;
     }
 
@@ -104,196 +127,95 @@ export default function editProductpage(props: {
   
 
   const addInventoryRow = () => {
-    setInventories((prev) => [...prev, { quantity: "", size: "", color: "" }]);
+    setInventories((prev) => [...prev, createEmptyInventoryRow()]);
   };
 
-  const updateInventoryRow = (index: number, field: string, value: string) => {
-    setInventories((prev) =>
-      prev.map((item, i) => (i === index ? { ...item, [field]: value } : item))
-    );
+  const updateInventoryRow = (
+    index: number,
+    field: InventoryField,
+    value: string
+  ) => {
+    setInventories((prev) => updateInventoryRowAt(prev, index, field, value));
   };
 
   //sumit form
   const onSubmitUpdateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
-    let uploadedImages: { index: number; url: string; refPath: string }[] = [];
+    let uploadedUrls: string[] = [];
 
     try {
       setLoading(true);
 
+      const details = { name, price, description };
+      const validateProduct = (image?: Record<string, string>) =>
+        validateWithZod(productSchema, {
+          ...details,
+          price: price.toString(),
+          ...(image && { image }),
+          inventory: inventories,
+        });
+
       if (newImages.length === 0) {
-        const ProductData = {
-          name: name,
-          price: price,
-          description: description,
+        validateProduct();
+        await updateProductById(ProductId, {
+          ...details,
           inventory: inventories,
-        };
-        const validateData = {
-          name: name,
-          price: price.toString(),
-          description: description,
-          inventory: inventories,
-        };
-        validateWithZod(productSchema, validateData);
-        // Step 5: อัปเดตข้อมูลสินค้า
-        await updateProductById(ProductId, ProductData);
-
-        // Step 6: อัปเดตข้อมูลสินค้าคงคลัง
-        await Promise.all(
-          inventories.map(async (inventory) => {
-            console.log("inventory : ", inventory);
-            await updateInventoryByInventoryId(inventory.id!, {
-              quantity: inventory.quantity,
-              size: inventory.size,
-              color: inventory.color,
-              productId: ProductId,
-            });
-          })
-        );
+        });
       } else {
-        // Step 1: ลบรูปภาพเก่าก่อน
-        if (oldImagesURL.length > 0) {
-          await deleteUploadedImages(oldImagesURL); // ลบรูปภาพเก่า
-        }
-
-        // Step 2: อัปโหลดรูปใหม่ไปที่ Firebase
-        uploadedImages = await Promise.all(
-          newImages.map(async (image, index) => {
-            const uniqueId = v4(); // Generate a unique ID for the image
-            const refPath = `products/${product?.storeID}/${uniqueId}`; // Path in Firebase
-            const storageRef = ref(storage, refPath);
-
-            await uploadBytes(storageRef, image);
-            const url = `https://firebasestorage.googleapis.com/v0/b/${
-              storage.app.options.storageBucket
-            }/o/${encodeURIComponent(refPath)}?alt=media`;
-
-            return { index, url, refPath };
-          })
+        // ลบรูปภาพเก่าก่อน แล้วอัปโหลดรูปใหม่ไปที่ Firebase
+        await deleteProductImages(savedImages);
+        uploadedUrls = await Promise.all(
+          newImages.map((image) => uploadProductImage(image, product?.storeID))
         );
 
-        // Step 3: รวมข้อมูลรูปภาพใหม่กับเก่า
-        const ProductData = {
-          name: name,
-          price: price,
-          description: description,
-          image: {
-            ...Object.fromEntries(
-              oldImages.map((url, idx) => [`image${idx + 1}`, url])
-            ),
-            ...Object.fromEntries(
-              uploadedImages.map((img, idx) => [
-                `image${oldImages.length + idx + 1}`,
-                img.url,
-              ])
-            ),
-          },
-        };
-
-        const validateData = {
-          name: name,
-          price: price.toString(),
-          description: description,
-          image: {
-            ...Object.fromEntries(
-              oldImages.map((url, idx) => [`image${idx + 1}`, url])
-            ),
-            ...Object.fromEntries(
-              uploadedImages.map((img, idx) => [
-                `image${oldImages.length + idx + 1}`,
-                img.url,
-              ])
-            ),
-          },
-          inventory: inventories,
-        };
-
-        validateWithZod(productSchema, validateData);
-
-        // Step 5: อัปเดตข้อมูลสินค้า
-        await updateProductById(ProductId, ProductData);
-
-        // Step 6: อัปเดตข้อมูลสินค้าคงคลัง
-        await Promise.all(
-          inventories.map(async (inventory) => {
-            await updateInventoryByInventoryId(inventory.id!, {
-              quantity: inventory.quantity,
-              size: inventory.size,
-              color: inventory.color,
-              productId: ProductId,
-            });
-          })
+        // รวมข้อมูลรูปภาพใหม่กับเก่า: { image1: url, image2: url, ... }
+        const image = Object.fromEntries(
+          [...oldImages, ...uploadedUrls].map((url, index) => [
+            `image${index + 1}`,
+            url,
+          ])
         );
+        validateProduct(image);
+        await updateProductById(ProductId, { ...details, image });
       }
+
+      // อัปเดตข้อมูลสินค้าคงคลัง
+      await Promise.all(
+        inventories.map((inventory) =>
+          updateInventoryByInventoryId(inventory.id!, {
+            quantity: inventory.quantity,
+            size: inventory.size,
+            color: inventory.color,
+            productId: ProductId,
+          })
+        )
+      );
       toast({
         description: "แก้ไขสินค้าเรียบร้อยแล้ว",
       });
       fetchData();
-    } catch (error: any) {
-      if (uploadedImages.length > 0) {
-        await deleteUploadedImages(uploadedImages.map((image) => image.url));
-      }
+    } catch (error) {
+      await deleteProductImages(uploadedUrls);
 
-      if (error instanceof Error) {
-        console.error("Error uploading or submitting data", error);
-        toast({
-          description: error.message,
-        });
-      } else {
-        console.log(error);
-        toast({
-          description: "An unexpected error occurred.",
-        });
-      }
-
-      if (error.fieldErrors) {
-        setError(error.fieldErrors);
-      }
-
-      if (error.fieldErrors?.inventory) {
-        const inventoryErrorMessage =
-          typeof error.fieldErrors.inventory === "object" &&
-          error.fieldErrors.inventory.message
-            ? error.fieldErrors.inventory.message
-            : String(error.fieldErrors.inventory);
-        toast({
-          description: inventoryErrorMessage,
-          variant: "destructive",
-        });
-      }
+      const fieldErrors = reportProductFormError(error);
+      if (fieldErrors) setError(fieldErrors);
     } finally {
       setLoading(false);
     }
   };
 
-  // ฟังก์ชันลบรูปภาพจาก Firebase
-  const deleteUploadedImages = async (images: string[]) => {
-    try {
-      await Promise.all(
-        images.map(async (imgUrl) => {
-          const fileName = extractFileNameFromUrl("products", imgUrl);
-          const refPath = `products/${fileName}`;
-
-          const storageRef = ref(storage, refPath);
-
-          await deleteObject(storageRef);
-          console.log("deleted image done");
-        })
-      );
-    } catch (error) {
-      console.error("Error deleting uploaded images", error);
-    }
-  };
-
-  const onclickDeleteProduct = async () => {
+  const onclickDeleteProduct = () => {
     setOpenDeleteModal(true);
   };
 
   const fetchData = async () => {
-    const invenData = await getInventoriesByProductId(ProductId, "");
+    const invenData: inventoryInterface[] = await getInventoriesByProductId(
+      ProductId,
+      ""
+    );
     setInventories(
-      invenData.map((item: any) => ({
-        id:item.id,
+      invenData.map((item) => ({
+        id: item.id,
         quantity: item.quantity.toString(),
         size: item.size,
         color: item.color,
@@ -306,11 +228,11 @@ export default function editProductpage(props: {
     setDescription(productData.description);
     setPrice(productData.price);
 
-    const imageUrls = Object.values(productData.image as ProductImage).filter(
-      (url) => url
-    );
+    const imageUrls = Object.values(
+      productData.image as Record<string, string>
+    ).filter((url) => url);
     setOldImages(imageUrls);
-    setOldImagesURL(imageUrls);
+    setSavedImages(imageUrls);
   };
 
   useEffect(() => {
@@ -378,66 +300,47 @@ export default function editProductpage(props: {
                   <p className="">แก้ไขสต็อกสินค้า</p>
                   {inventories.map((item, index) => (
                     <div key={index} className="flex space-x-4">
-                      <div>
-                        <p>จำนวน</p>
-                        <input
-                          name={`quantity-${index}`}
-                          value={item.quantity}
-                          onChange={(e) =>
-                            updateInventoryRow(
-                              index,
-                              "quantity",
-                              e.target.value
-                            )
-                          }
-                          className="p-2 border rounded-lg"
-                          placeholder="จำนวนสินค้า"
-                        />
-                      </div>
-                      <div>
-                        <p>ไซต์</p>
-                        <input
-                          value={item.size}
-                          name={`size-${index}`}
-                          onChange={(e) =>
-                            updateInventoryRow(index, "size", e.target.value)
-                          }
-                          type="text"
-                          className="p-2 border rounded-lg"
-                          placeholder="ขนาดของสินค้า"
-                        />
-                      </div>
-                      <div>
-                        <p>สี</p>
-                        <input
-                          value={item.color}
-                          name={`color-${index}`}
-                          onChange={(e) =>
-                            updateInventoryRow(index, "color", e.target.value)
-                          }
-                          type="text"
-                          className="p-2 border rounded-lg"
-                          placeholder="สีของสินค้า"
-                        />
-                      </div>
+                      <InventoryInput
+                        label="จำนวน"
+                        name={`quantity-${index}`}
+                        value={item.quantity}
+                        placeholder="จำนวนสินค้า"
+                        onChange={(value) =>
+                          updateInventoryRow(index, "quantity", value)
+                        }
+                      />
+                      <InventoryInput
+                        label="ไซต์"
+                        name={`size-${index}`}
+                        value={item.size}
+                        type="text"
+                        placeholder="ขนาดของสินค้า"
+                        onChange={(value) =>
+                          updateInventoryRow(index, "size", value)
+                        }
+                      />
+                      <InventoryInput
+                        label="สี"
+                        name={`color-${index}`}
+                        value={item.color}
+                        type="text"
+                        placeholder="สีของสินค้า"
+                        onChange={(value) =>
+                          updateInventoryRow(index, "color", value)
+                        }
+                      />
                       <div className="flex items-end">
                         <button
                           type="button"
                           className="px-4 py-2 rounded-lg text-center bg-red-500 text-white"
-                          onClick={() => removeInventoryRow(index,item.id)}
+                          onClick={() => removeInventoryRow(index, item.id)}
                         >
                           -
                         </button>
                       </div>
                     </div>
                   ))}
-                  <button
-                    type="button"
-                    onClick={addInventoryRow}
-                    className="p-2 bg-gray-300 dark:bg-zinc-600 dark:hover:bg-zinc-700 text-accent-foreground rounded-lg"
-                  >
-                    เพิ่มตัวเลือก
-                  </button>
+                  <AddInventoryRowButton onClick={addInventoryRow} />
                 </div>
 
                 <div className="space-y-2">
@@ -453,13 +356,9 @@ export default function editProductpage(props: {
                           className="w-[400px] h-[400px] object-cover rounded-lg"
                           loading="lazy"
                         />
-                        <button
-                          type="button"
+                        <RemoveImageButton
                           onClick={() => removeExistingImage(index)}
-                          className="absolute top-2 right-2 p-1 bg-red-500 text-white rounded-full hover:bg-red-600"
-                        >
-                          <IoMdClose className="w-4 h-4" />
-                        </button>
+                        />
                       </div>
                     ))}
                     {newImages.map((file, index) => (
@@ -475,47 +374,20 @@ export default function editProductpage(props: {
                           className="w-[400px] h-[400px] object-cover rounded-lg"
                           loading="lazy"
                         />
-                        <button
-                          type="button"
+                        <RemoveImageButton
                           onClick={() => removeNewImage(index)}
-                          className="absolute top-2 right-2 p-1 bg-red-500 text-white rounded-full hover:bg-red-600"
-                        >
-                          <IoMdClose className="w-4 h-4" />
-                        </button>
+                        />
                       </div>
                     ))}
                     {/* Upload Button */}
-                    {oldImages.length + newImages.length < MAX_FILES && (
+                    {oldImages.length + newImages.length < MAX_PRODUCT_IMAGES && (
                       <div className="flex items-center justify-center w-full">
                         <label
                           htmlFor="image-upload"
                           className="flex flex-col items-center justify-center w-full h-[369px] border-2 border-gray-300 border-dashed rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100"
                         >
                           <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                            <svg
-                              className="w-8 h-8 mb-4 text-gray-500"
-                              aria-hidden="true"
-                              xmlns="http://www.w3.org/2000/svg"
-                              fill="none"
-                              viewBox="0 0 20 16"
-                            >
-                              <path
-                                stroke="currentColor"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth="2"
-                                d="M13 13h3a3 3 0 0 0 0-6h-.025A5.56 5.56 0 0 0 16 6.5 5.5 5.5 0 0 0 5.207 5.021C5.137 5.017 5.071 5 5 5a4 4 0 0 0 0 8h2.167M10 15V6m0 0L8 8m2-2 2 2"
-                              />
-                            </svg>
-                            <p className="mb-2 text-sm text-gray-500">
-                              <span className="font-semibold">
-                                Click to upload
-                              </span>{" "}
-                              or drag and drop
-                            </p>
-                            <p className="text-xs text-gray-500">
-                              SVG, PNG, JPG or GIF (MAX. 800x800px)
-                            </p>
+                            <UploadPrompt hint="SVG, PNG, JPG or GIF (MAX. 800x800px)" />
                           </div>
                           <input
                             id="image-upload"

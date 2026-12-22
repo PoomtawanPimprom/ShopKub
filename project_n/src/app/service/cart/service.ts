@@ -1,72 +1,42 @@
+import { fetchJson } from "../request";
 
-// Get by id
-export async function getCartById(id: number){
-    const res = await fetch(`/api/cart/${id}`, {
-        method: 'GET',
-        headers: {
-            "Content-Type": "application/json"
-        }
-    });
-    return res.json();
+const API_URL = "/api/cart";
+
+// id = userId
+export async function getCartById(id: number) {
+  const res = await fetchJson("GET", `${API_URL}/${id}`);
+  return res.json();
 }
 
+// id = userId
 export async function getCountCartById(id: number) {
-    const res = await fetch(`/api/countCart/${id}`, {
-        method: 'GET',
-        headers: {
-            "Content-Type": "application/json"
-        },
-        cache: "no-store"
-    });
-
-    if (!res.ok) {
-        throw new Error(`Failed to fetch cart count: ${res.statusText}`);
-    }
-
-    return res.json();
+  const res = await fetchJson("GET", `/api/countCart/${id}`, undefined, {
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to fetch cart count: ${res.statusText}`);
+  }
+  return res.json();
 }
 
-export const createCart = async (data: any) => {
-    try {
-        const res = await fetch(`/api/cart`, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-            },
-            body: JSON.stringify(data),
-        });
-        const data1 = await res.json()
-        if (!res.ok) {
-            console.log(data1)
-            throw new Error(data1.message);
-        }
-
-    } catch (error) {
-        throw error;
-    }
+export const createCart = async (data: unknown) => {
+  const res = await fetchJson("POST", API_URL, data);
+  const body = await res.json();
+  if (!res.ok) {
+    throw new Error(body.message);
+  }
 };
 
-// Update by id
-export async function updateCartById(id: number, updatedData: any) {
-    const response = await fetch(`/api/cart/${id}`, {
-        method: "PUT",
-        headers: {
-            "Content-Type": "application/json",
-        },
-        body: JSON.stringify(updatedData),
-    });
+// id = cartItemId
+export async function updateCartById(id: number, updatedData: unknown) {
+  const res = await fetchJson("PUT", `${API_URL}/${id}`, updatedData);
+  if (!res.ok) {
+    throw new Error("Failed to update user");
+  }
+  return res.json();
+}
 
-    if (!response.ok) {
-        throw new Error("Failed to update user");
-    }
-    return await response.json();
-};
-
-export async function deleteCartById(id: Number){
-    const res = await fetch(`/api/cart/${id}`, {
-        method: 'DELETE',
-        headers: {
-            "Content-Type": "application/json"
-        }
-    });
+// id = cartItemId
+export async function deleteCartById(id: Number) {
+  await fetchJson("DELETE", `${API_URL}/${id}`);
 }

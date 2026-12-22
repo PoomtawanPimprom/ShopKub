@@ -1,12 +1,12 @@
-// POST /api/withdrawal-request
 import { NextRequest, NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
+import { jsonError, withErrorHandler } from "@/lib/api/routeHandler";
+import { WithdrawalStatusId, WithdrawnState } from "@/lib/constants";
+import prisma from "@/lib/prisma/db";
 
-const prisma = new PrismaClient();
+const requestFailed = jsonError({ success: false, error: "Create failed" });
 
-export async function POST(req: NextRequest) {
-  const body = await req.json();
-  const { storeId, bookBankId, amount } = body;
+export async function POST(request: NextRequest) {
+  const { storeId, bookBankId, amount } = await request.json();
 
   try {
     await prisma.withdrawalRequest.create({
@@ -14,52 +14,30 @@ export async function POST(req: NextRequest) {
         storeId,
         amount,
         bookBankId,
-        statusId: 1, // รหัสสถานะ "pending"
+        statusId: WithdrawalStatusId.Pending,
       },
     });
     await prisma.orderItem.updateMany({
-      data: { Already_withdrawn: 1 },
-      where: { 
-        storeId: storeId,
-        Already_withdrawn:{
-          not:2
-        }
-        
-       },
-    });
-    return NextResponse.json({
-      success: true,
-      message: `ทำการเบิกเสร็จสิ้น รอแอดมินอนุมัติ`,
-    });
-  } catch (err) {
-    console.error(err);
-    return NextResponse.json(
-      { success: false, error: "Create failed" },
-      { status: 500 }
-    );
-  }
-}
-
-export async function GET(req: NextRequest) {
-  try {
-    const data = await prisma.withdrawalRequest.findMany({
+      data: { Already_withdrawn: WithdrawnState.Requested },
       where: {
-        approvedById: null,
-        approvedAt: null,
+        storeId,
+        Already_withdrawn: { not: WithdrawnState.Withdrawn },
       },
-      include:{bookBank:true}
     });
-
-
     return NextResponse.json({
       success: true,
-      data: data,
+      message: "ทำการเบิกเสร็จสิ้น รอแอดมินอนุมัติ",
     });
-  } catch (err) {
-    console.error(err);
-    return NextResponse.json(
-      { success: false, error: "Create failed" },
-      { status: 500 }
-    );
+  } catch (error) {
+    return requestFailed(error);
   }
 }
+
+// Requests still waiting for an admin
+export const GET = withErrorHandler(async () => {
+  const data = await prisma.withdrawalRequest.findMany({
+    where: { approvedById: null, approvedAt: null },
+    include: { bookBank: true },
+  });
+  return NextResponse.json({ success: true, data });
+}, requestFailed);

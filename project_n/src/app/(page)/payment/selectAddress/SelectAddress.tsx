@@ -1,6 +1,6 @@
 "use client";
 
-import {  MapPin } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { useState } from "react";
 
 import SelectAddressModal from "./SelectAddress-Modal";
@@ -25,7 +25,7 @@ export default function SelectAddress({
   const {data:session} = useSession()
   const [openModalSelectAdd, setOpenModalSelectAdd] = useState(false);
  const fetchAddressData = async () => {
-        const userAddress = await getUserAddress(Number(session?.user.id));
+        await getUserAddress(Number(session?.user.id));
     }
   const concatAddress = (address: userAddressInterface) => {
     if (address == null) {

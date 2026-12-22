@@ -1,89 +1,47 @@
-import axios from "axios";
+import { request } from "../request";
 
-const path = "/api/withdrawal-request";
+const API_URL = "/api/withdrawal-request";
+const SERVER_ERROR = "เกิดข้อผิดพลาดจากเซิฟเวอร์";
 
-// create req
-export async function createWithDrawalReq(data: any) {
-  try {
-    const res = await axios.post(`${path}`, data, {
-      headers: {
-        "Content-Type": "application/json",
-      },
-    });
-    return res.data;
-  } catch (error: any) {
-    throw new Error(
-      error.response?.data?.message || "เกิดข้อผิดพลาดจากเซิฟเวอร์"
-    );
-  }
+export function createWithDrawalReq(data: unknown) {
+  return request("POST", API_URL, SERVER_ERROR, data);
 }
 
-//  get history
-export async function getWithDrawalByStoreId(storeId: number | string) {
-  try {
-    const res = await axios.get(`${path}/store/${storeId}`, {
-      headers: { "Content-Type": "application/json" },
-    });
-    return res.data;
-  } catch (error: any) {
-    throw new Error(
-      error.response?.data?.message || "เกิดข้อผิดพลาดจากเซิฟเวอร์"
-    );
-  }
+/** Withdrawal history of a store. */
+export function getWithDrawalByStoreId(storeId: number | string) {
+  return request("GET", `${API_URL}/store/${storeId}`, SERVER_ERROR);
 }
 
-// get amonut
-export async function getAmountByStoreId(storeId: number | string) {
-  try {
-    const res = await axios.get(`${path}/${storeId}`, {
-      headers: { "Content-Type": "application/json" },
-    });
-    return res.data;
-  } catch (error: any) {
-    throw new Error(
-      error.response?.data?.message || "เกิดข้อผิดพลาดจากเซิฟเวอร์"
-    );
-  }
+/** Amount the store can still withdraw. */
+export function getAmountByStoreId(storeId: number | string) {
+  return request("GET", `${API_URL}/${storeId}`, SERVER_ERROR);
 }
 
-//get All request
-export async function getAllDrawalRequestToApprove() {
-  try {
-    const res = await axios.get(`${path}`, {
-      headers: { "Content-Type": "application/json" },
-    });
-    return res.data;
-  } catch (error: any) {
-    throw new Error(
-      error.response?.data?.message || "เกิดข้อผิดพลาดจากเซิฟเวอร์"
-    );
-  }
+export function getAllDrawalRequestToApprove() {
+  return request("GET", API_URL, SERVER_ERROR);
 }
 
-//update status approve or reject
-export async function updateApproveStatusDrawal(storeId: number | string,adminId:number|string) {
-  try {
-    const res = await axios.put(`${path}/${storeId}/approve?status=update`,{approvedById:adminId}, {
-      headers: { "Content-Type": "application/json" },
-    
-    });
-    return res.data;
-  } catch (error: any) {
-    throw new Error(
-      error.response?.data?.message || "เกิดข้อผิดพลาดจากเซิฟเวอร์"
-    );
-  }
+export function updateApproveStatusDrawal(
+  requestId: number | string,
+  adminId: number | string
+) {
+  return request(
+    "PUT",
+    `${API_URL}/${requestId}/approve?status=update`,
+    SERVER_ERROR,
+    { approvedById: adminId }
+  );
 }
 
-export async function updateRejectStatusDrawal(storeId: number | string,adminId:number|string,message:string) {
-  try {
-    const res = await axios.put(`${path}/${storeId}/approve?status=reject`,{approvedById:adminId,message}, {
-      headers: { "Content-Type": "application/json" },
-    });
-    return res.data;
-  } catch (error: any) {
-    throw new Error(
-      error.response?.data?.message || "เกิดข้อผิดพลาดจากเซิฟเวอร์"
-    );
-  }
+export function updateRejectStatusDrawal(
+  requestId: number | string,
+  adminId: number | string,
+  message: string
+) {
+  return request(
+    "PUT",
+    `${API_URL}/${requestId}/approve?status=reject`,
+    SERVER_ERROR,
+    { approvedById: adminId, message }
+  );
 }

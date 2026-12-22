@@ -1,27 +1,15 @@
-import { PrismaClient } from '@prisma/client'
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from "next/server";
+import { withErrorHandler } from "@/lib/api/routeHandler";
+import prisma from "@/lib/prisma/db";
 
-const prisma = new PrismaClient()
+export const POST = withErrorHandler(async (request) => {
+  const { comment, images, userId, productId } = await request.json();
+  if (!comment || !images || !userId || !productId) {
+    return NextResponse.json({ message: "not complete" }, { status: 400 });
+  }
 
-// createReview
-export async function POST(request: NextRequest) {
-    try {
-        const { comment,images, userId, productId  } = await request.json();
-        
-        if(!comment || !images || !userId || !productId) {
-            return NextResponse.json({"message": "not complete"}, {status:400})
-        }
-        
-        const result = await prisma.review.create({
-            data: {
-                comment,
-                images,
-                userId,
-                productId,
-            }
-        });
-        return NextResponse.json(result, { status: 200 })
-    } catch (error: any) {
-        return new NextResponse(error instanceof Error ? error.message : String(error), { status: 500 })
-    }
-}
+  const review = await prisma.review.create({
+    data: { comment, images, userId, productId },
+  });
+  return NextResponse.json(review, { status: 200 });
+});

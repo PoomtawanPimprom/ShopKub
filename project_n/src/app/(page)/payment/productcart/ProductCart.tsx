@@ -19,7 +19,6 @@ export default function ProductCart({
   orderDetail,
   orderItems,
 }: prop) {
-  console.log(discount);
   const [openModal, setOpenModal] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -32,11 +31,9 @@ export default function ProductCart({
   const handleCancel = async(event: React.FormEvent<HTMLFormElement>)=>{
     event.preventDefault();
     setMessage(null)
-    const formdata = new FormData(event.currentTarget);
-    console.log(formdata)
-    const result = await cancelDiscouteAction({
-      orderDetailId: orderDetail.id, // ส่ง orderDetailId โดยตรง
-    }); 
+    await cancelDiscouteAction({
+      orderDetailId: orderDetail.id,
+    });
   }
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -137,7 +134,6 @@ export default function ProductCart({
           ) : (
             <>
               <form className="flex gap-2" onSubmit={handleSubmit}>
-                {/* <img src={product.image!.image1} alt={product.name} className="w-20 h-20 object-cover rounded" /> */}
                 <div className="flex w-full"
                 onClick={()=> setMessage(null)}>
                   <input
