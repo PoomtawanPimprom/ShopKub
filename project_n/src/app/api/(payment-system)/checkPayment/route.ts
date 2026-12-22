@@ -8,6 +8,7 @@ import {
   PaymentStatusId,
 } from "@/lib/constants";
 import { sendMail } from "@/lib/mailer";
+import { getUnitPrice } from "@/lib/orderPrice";
 import prisma from "@/lib/prisma/db";
 import { getAmountDue, requireOpenOrder } from "../order";
 import { SlipError, verifySlip } from "../slip";
@@ -59,14 +60,14 @@ async function markOrderAsPaid(
         where: { id: paymentId },
         data: { paymentStatusId: PaymentStatusId.Paid, slipRef },
       });
-      // Keep the price that was paid: the store can change the product's later.
-      for (const { id, product } of order.OrderItem) {
+      for (const item of order.OrderItem) {
         await tx.orderItem.update({
-          where: { id },
+          where: { id: item.id },
           data: {
             orderItemStatusId: OrderItemStatusId.ToShip,
             userAddressId,
-            unitPrice: product.price,
+            // Orders from before prices were fixed do not have one yet.
+            unitPrice: getUnitPrice(item),
           },
         });
       }

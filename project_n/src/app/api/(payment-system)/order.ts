@@ -1,5 +1,6 @@
 import { requireSelfOrAdmin } from "@/lib/api/auth";
 import { OrderStatusId } from "@/lib/constants";
+import { getUnitPrice } from "@/lib/orderPrice";
 import prisma from "@/lib/prisma/db";
 
 /**
@@ -18,6 +19,7 @@ export async function requireOpenOrder(orderDetailId: unknown) {
             select: {
               id: true,
               quantity: true,
+              unitPrice: true,
               product: { select: { price: true } },
             },
           },
@@ -36,7 +38,7 @@ type OpenOrder = Awaited<ReturnType<typeof requireOpenOrder>>;
 /** Amount the buyer has to pay: items plus shipping, minus the discount. */
 export function getAmountDue(order: OpenOrder): number {
   const itemsTotal = order.OrderItem.reduce(
-    (sum, { quantity, product }) => sum + quantity * product.price,
+    (sum, item) => sum + item.quantity * getUnitPrice(item),
     0
   );
   return (

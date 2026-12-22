@@ -235,7 +235,7 @@ model OrderItem {
   createdAt     DateTime  @default(now())
   reportAt      DateTime?
 
-  // ราคาต่อชิ้นที่ผู้ซื้อจ่ายจริง บันทึกตอนชำระเงิน
+  // ราคาต่อชิ้นที่ผู้ซื้อต้องจ่าย บันทึกตอนสร้างคำสั่งซื้อ
   unitPrice Float?
 
   Already_withdrawn Int @default(0)

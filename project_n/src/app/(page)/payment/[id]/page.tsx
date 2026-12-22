@@ -1,3 +1,4 @@
+import { getUnitPrice } from "@/lib/orderPrice";
 import prisma from "@/lib/prisma/db";
 import { userInterface } from "@/app/interface/userInterface";
 import { getServerSession } from "next-auth";
@@ -81,7 +82,7 @@ export default async function PaymentPage(props: {params: Promise<{ id: number }
                 orderDetailId={orderDetailData.id}
                 amount={
                   orderItemsData.reduce(
-                    (sum, item) => sum + item.quantity * item.product!.price,
+                    (sum, item) => sum + item.quantity * getUnitPrice(item),
                     0
                   ) +
                   orderDetailData.transport?.transportPrice! -

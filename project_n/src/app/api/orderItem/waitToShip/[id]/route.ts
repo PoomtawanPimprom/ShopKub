@@ -12,6 +12,7 @@ export const GET = withErrorHandler<{ id: string }>(async (_request, { id }) => 
     select: {
       id: true,
       quantity: true,
+      unitPrice: true,
       color: true,
       size: true,
       orderItemStatusId: true,

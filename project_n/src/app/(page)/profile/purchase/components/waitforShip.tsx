@@ -1,5 +1,6 @@
 "use client";
 
+import { getUnitPrice } from "@/lib/orderPrice";
 import { orderItemInterface } from "@/app/interface/orderItemInterface";
 import { GetAllOrderItemsWaitToShip } from "@/app/service/orderItem/service";
 import { useSession } from "next-auth/react";
@@ -71,7 +72,8 @@ export default function WaitforShip() {
       const productWithTotal = {
         ...item.product!,
         orderItemId: item.id,
-        total: item.quantity * item.product!.price,
+        price: getUnitPrice(item),
+        total: item.quantity * getUnitPrice(item),
         quantity: item.quantity,
         color: item.color,
         size: item.size,

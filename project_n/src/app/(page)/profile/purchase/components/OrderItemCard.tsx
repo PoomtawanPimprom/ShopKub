@@ -1,3 +1,4 @@
+import { getUnitPrice } from "@/lib/orderPrice";
 import { orderItemInterface } from "@/app/interface/orderItemInterface";
 
 interface prop {
@@ -55,7 +56,7 @@ export default function OrderItemCard({ orderItem }: prop) {
       {/* Price Info */}
       <div className="mt-3 sm:mt-0 flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-4">
         <p className="text-lg font-semibold text-gray-800 dark:text-zinc-100">
-          ราคา: {orderItem.quantity * orderItem.product!.price!} บาท
+          ราคา: {orderItem.quantity * getUnitPrice(orderItem)} บาท
         </p>
       </div>
     </div>
