@@ -1,11 +1,8 @@
-import { Package2, Star, Users } from "lucide-react";
 import Image from "next/image";
-import { FaBoxes } from "react-icons/fa";
-import { FaStar } from "react-icons/fa6";
-import { MdPeopleAlt } from "react-icons/md";
+import { storeInterface } from "@/app/interface/storeInterface";
 
 interface prop {
-  store: any;
+  store: storeInterface;
 }
 const InfoStore = async ({ store }: prop) => {
   return (
@@ -14,7 +11,7 @@ const InfoStore = async ({ store }: prop) => {
         <div className="flex flex-col sm:flex-row items-start gap-4 sm:gap-6">
           <div className="flex-shrink-0 w-[100px] h-[100px] sm:w-[120px] sm:h-[120px] relative">
             <Image
-              src={store.imageLogoURL}
+              src={store.imageLogoURL!}
               alt={`${store?.name} logo`}
               fill
               className="rounded-xl object-cover"

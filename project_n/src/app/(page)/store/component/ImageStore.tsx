@@ -1,17 +1,14 @@
 "use client";
-//icon
 import { IoSettingsOutline } from "react-icons/io5";
-
-//components
-
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { useSession } from "next-auth/react";
+import { storeInterface } from "@/app/interface/storeInterface";
 
 interface prop {
   ownerId: number | undefined;
-  store: any;
+  store: storeInterface;
   storeId: number;
 }
 
@@ -36,7 +33,7 @@ const ImageStore = ({ ownerId, storeId, store }: prop) => {
     <div className="flex w-full justify-center px-4 sm:px-6">
       <div className="relative w-full max-w-[1400px] h-[300px] sm:h-[400px] md:h-[500px] md:mt-4 md:rounded-lg overflow-hidden">
         <Image
-          src={store.imageBackgroundURL}
+          src={store.imageBackgroundURL!}
           alt={store.name}
           fill
           className="object-cover md:rounded-lg"

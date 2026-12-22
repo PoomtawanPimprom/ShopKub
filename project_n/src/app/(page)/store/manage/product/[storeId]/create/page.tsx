@@ -1,5 +1,7 @@
 "use client";
+import { FieldErrors } from "@/app/component/formErrors";
 import Input from "@/app/component/Input";
+import UploadPrompt from "@/app/component/UploadPrompt";
 import { CreateProduct } from "@/app/service/product/service";
 import { useToast } from "@/hooks/use-toast";
 import { storage } from "@/lib/firebase/firebase";
@@ -8,108 +10,114 @@ import {
   deleteObject,
   getDownloadURL,
   ref,
+  StorageReference,
   uploadBytes,
 } from "firebase/storage";
 import { useState, use } from "react";
-import { IoMdClose } from "react-icons/io";
 import { v4 } from "uuid";
 import StoreSideBar from "../../../StoreSideBar";
 import { useRouter } from "next/navigation";
+import AddInventoryRowButton from "../../component/AddInventoryRowButton";
+import InventoryInput from "../../component/InventoryInput";
+import RemoveImageButton from "../../component/RemoveImageButton";
+import {
+  createEmptyInventoryRow,
+  InventoryField,
+  InventoryRow,
+  MAX_PRODUCT_IMAGES,
+  reportProductFormError,
+  updateInventoryRowAt,
+} from "../../component/productForm";
 
-const createProductpage = (props: { params: Promise<{ storeId: number }> }) => {
+interface UploadedImage {
+  url: string;
+  ref: StorageReference; // เก็บ reference สำหรับลบ
+}
+
+const deleteProductImages = (images: UploadedImage[]) =>
+  Promise.all(
+    images.map(async ({ ref }) => {
+      try {
+        await deleteObject(ref);
+      } catch (deleteError) {
+        console.error("Error deleting file:", ref.fullPath, deleteError);
+      }
+    })
+  );
+
+const CreateProductPage = (props: { params: Promise<{ storeId: number }> }) => {
   const params = use(props.params);
   const { toast } = useToast();
   const router = useRouter();
   const storeId = params.storeId;
 
-  //state
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<{
-    [key: string]: { message: string };
-  } | null>(null);
+  const [error, setError] = useState<FieldErrors | null>(null);
 
-  const [errorImage, setErrorImage] = useState("");
   //product
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
-
-  //image
   const [images, setImages] = useState<File[]>([]);
-  const MAX_FILES = 5;
+  const [inventory, setInventory] = useState<InventoryRow[]>(() => [
+    createEmptyInventoryRow(),
+  ]);
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files) return;
 
     const files = Array.from(e.target.files);
-
-    if (images.length + files.length > 5) {
-      setErrorImage("สามารถอัพโหลดรูปได้สูงสุด 5 รูปเท่านั้น");
-      return;
-    }
+    if (images.length + files.length > MAX_PRODUCT_IMAGES) return;
 
     setImages((prev) => [...prev, ...files]);
-    setErrorImage("");
   };
 
   const removeImage = (index: number) => {
-    setImages((prev) => {
-      const newImages = [...prev];
-      newImages.splice(index, 1);
-      return newImages;
-    });
+    setImages((prev) => prev.filter((_, i) => i !== index));
   };
 
-  //inventory
-  const [inventory, setInventory] = useState<
-    { quantity: string; size: string; color: string }[]
-  >([{ quantity: "", size: "", color: "" }]);
-
   const removeInventoryRow = (index: number) => {
-    if (index == 0) return;
-    const updatedInventory = inventory.filter((_, i) => i !== index);
-    setInventory(updatedInventory);
+    if (index === 0) return;
+    setInventory((prev) => prev.filter((_, i) => i !== index));
   };
 
   const addInventoryRow = () => {
-    setInventory([...inventory, { quantity: "", size: "", color: "" }]);
+    setInventory((prev) => [...prev, createEmptyInventoryRow()]);
   };
 
-  const updateInventoryRow = (index: number, field: string, value: string) => {
-    const updatedInventory = inventory.map((item, i) =>
-      i === index ? { ...item, [field]: value } : item
-    );
-    setInventory(updatedInventory);
+  const updateInventoryRow = (
+    index: number,
+    field: InventoryField,
+    value: string
+  ) => {
+    setInventory((prev) => updateInventoryRowAt(prev, index, field, value));
+  };
+
+  const uploadProductImage = async (image: File): Promise<UploadedImage> => {
+    const storageRef = ref(storage, `products/${storeId}/${v4()}`);
+    await uploadBytes(storageRef, image);
+    const url = await getDownloadURL(storageRef);
+    return { url, ref: storageRef };
   };
 
   const onSubmitCreateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
-    let uploadedImages: { index: number; url: string; ref: any }[] = [];
+    let uploadedImages: UploadedImage[] = [];
     try {
       setLoading(true);
       if (images.length === 0) throw new Error("กรุณาเลือกรูปสินค้า");
-      const imageUrls: { [key: string]: string } = {};
-      uploadedImages = await Promise.all(
-        images.map(async (image, index) => {
-          const productName = v4();
-          const storageRef = ref(storage, `products/${storeId}/${productName}`);
-          await uploadBytes(storageRef, image);
-          const url = await getDownloadURL(storageRef);
-          return { index: index + 1, url, ref: storageRef }; // เก็บ reference สำหรับลบ
-        })
-      );
-
-      uploadedImages.forEach(({ index, url }) => {
-        imageUrls[`image${index}`] = url;
-      });
+      uploadedImages = await Promise.all(images.map(uploadProductImage));
 
       const data = {
-        name: name,
-        description: description,
-        price: price,
+        name,
+        description,
+        price,
         storeID: Number(storeId),
-        image: imageUrls, // เปลี่ยนจาก image เป็น images และใช้ object แทน array
-        inventory: inventory,
+        // { image1: url, image2: url, ... }
+        image: Object.fromEntries(
+          uploadedImages.map(({ url }, index) => [`image${index + 1}`, url])
+        ),
+        inventory,
       };
       validateWithZod(productSchema, data);
       await CreateProduct(data);
@@ -117,46 +125,11 @@ const createProductpage = (props: { params: Promise<{ storeId: number }> }) => {
         variant: "success",
         description: "สร้างสินค้าเรียบร้อยแล้ว",
       });
-    } catch (error: any) {
-      if (uploadedImages.length > 0) {
-        await Promise.all(
-          uploadedImages.map(async ({ ref }) => {
-            try {
-              await deleteObject(ref);
-              console.log("Deleted file from Firebase:", ref.fullPath);
-            } catch (deleteError) {
-              console.error("Error deleting file:", ref.fullPath, deleteError);
-            }
-          })
-        );
-      }
+    } catch (error) {
+      await deleteProductImages(uploadedImages);
 
-      if (error instanceof Error) {
-        console.error("Error uploading or submitting data", error);
-        toast({
-          description: error.message,
-        });
-      } else {
-        console.log(error);
-        toast({
-          description: "An unexpected error occurred.",
-        });
-      }
-      if (error.fieldErrors?.inventory) {
-        const inventoryErrorMessage =
-          typeof error.fieldErrors.inventory === "object" &&
-          error.fieldErrors.inventory.message
-            ? error.fieldErrors.inventory.message
-            : String(error.fieldErrors.inventory);
-        toast({
-          description: inventoryErrorMessage,
-          variant: "destructive",
-        });
-      }
-
-      if (error.fieldErrors) {
-        setError(error.fieldErrors);
-      }
+      const fieldErrors = reportProductFormError(error);
+      if (fieldErrors) setError(fieldErrors);
     } finally {
       setLoading(false);
       router.push(`/store/manage/inventory/${storeId}`);
@@ -220,52 +193,41 @@ const createProductpage = (props: { params: Promise<{ storeId: number }> }) => {
                       key={index}
                       className="flex flex-col lg:flex-row gap-4"
                     >
-                      <div>
-                        <div className="flex">
-                          <p>จำนวน</p>
-                          <p className="text-red-500">*</p>
-                        </div>
-                        <input
-                          name={`quantity-${index}`}
-                          onChange={(e) =>
-                            updateInventoryRow(
-                              index,
-                              "quantity",
-                              e.target.value
-                            )
-                          }
-                          value={item.quantity}
-                          type=""
-                          className="p-2 border  rounded-lg"
-                          placeholder="จำนวนสินค้า"
-                        />
-                      </div>
-                      <div>
-                        <p>ไซต์</p>
-                        <input
-                          name={`size-${index}`}
-                          onChange={(e) =>
-                            updateInventoryRow(index, "size", e.target.value)
-                          }
-                          value={item.size}
-                          type="text"
-                          className="p-2 border  rounded-lg"
-                          placeholder="ขนาดสินค้า"
-                        />
-                      </div>
-                      <div>
-                        <p>สี</p>
-                        <input
-                          name={`color-${index}`}
-                          onChange={(e) =>
-                            updateInventoryRow(index, "color", e.target.value)
-                          }
-                          value={item.color}
-                          type="text"
-                          className="p-2 border  rounded-lg"
-                          placeholder="สีสินค้า"
-                        />
-                      </div>
+                      <InventoryInput
+                        label={
+                          <div className="flex">
+                            <p>จำนวน</p>
+                            <p className="text-red-500">*</p>
+                          </div>
+                        }
+                        name={`quantity-${index}`}
+                        value={item.quantity}
+                        type=""
+                        placeholder="จำนวนสินค้า"
+                        onChange={(value) =>
+                          updateInventoryRow(index, "quantity", value)
+                        }
+                      />
+                      <InventoryInput
+                        label="ไซต์"
+                        name={`size-${index}`}
+                        value={item.size}
+                        type="text"
+                        placeholder="ขนาดสินค้า"
+                        onChange={(value) =>
+                          updateInventoryRow(index, "size", value)
+                        }
+                      />
+                      <InventoryInput
+                        label="สี"
+                        name={`color-${index}`}
+                        value={item.color}
+                        type="text"
+                        placeholder="สีสินค้า"
+                        onChange={(value) =>
+                          updateInventoryRow(index, "color", value)
+                        }
+                      />
                       <div className="flex items-end">
                         <div className="flex rounded-lg">
                           <button
@@ -279,13 +241,7 @@ const createProductpage = (props: { params: Promise<{ storeId: number }> }) => {
                       </div>
                     </div>
                   ))}
-                  <button
-                    type="button"
-                    onClick={addInventoryRow}
-                    className="p-2 bg-gray-300 dark:bg-zinc-600 dark:hover:bg-zinc-700 text-accent-foreground rounded-lg"
-                  >
-                    เพิ่มตัวเลือก
-                  </button>
+                  <AddInventoryRowButton onClick={addInventoryRow} />
                 </div>
 
                 {/* input image */}
@@ -299,46 +255,21 @@ const createProductpage = (props: { params: Promise<{ storeId: number }> }) => {
                           alt={`Preview ${index + 1}`}
                           className="w-full h-full object-cover rounded-lg"
                         />
-                        <button
-                          type="button"
-                          onClick={() => removeImage(index)}
-                          className="absolute top-2 right-2 p-1 bg-red-500 text-white rounded-full hover:bg-red-600"
-                        >
-                          <IoMdClose className="w-4 h-4" />
-                        </button>
+                        <RemoveImageButton onClick={() => removeImage(index)} />
                       </div>
                     ))}
-                    {images.length < MAX_FILES && (
+                    {images.length < MAX_PRODUCT_IMAGES && (
                       <div className="flex items-center justify-center w-full">
                         <label
                           htmlFor="image-logo"
                           className="flex flex-col items-center justify-center w-full h-[369px] border-2 border-gray-300 border-dashed rounded-lg cursor-pointer bg-gray-50 dark:hover:bg-zinc-800 dark:bg-zinc-700 hover:bg-gray-100 dark:border-gray-600 dark:hover:border-gray-500 "
                         >
                           <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                            <svg
-                              className="w-8 h-8 mb-4 text-gray-500 dark:text-zinc-400"
-                              aria-hidden="true"
-                              xmlns="http://www.w3.org/2000/svg"
-                              fill="none"
-                              viewBox="0 0 20 16"
-                            >
-                              <path
-                                stroke="currentColor"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth="2"
-                                d="M13 13h3a3 3 0 0 0 0-6h-.025A5.56 5.56 0 0 0 16 6.5 5.5 5.5 0 0 0 5.207 5.021C5.137 5.017 5.071 5 5 5a4 4 0 0 0 0 8h2.167M10 15V6m0 0L8 8m2-2 2 2"
-                              />
-                            </svg>
-                            <p className="hidden sm:block  mb-2 text-sm text-gray-500 dark:text-gray-400">
-                              <span className="font-semibold">
-                                Click to upload
-                              </span>{" "}
-                              or drag and drop
-                            </p>
-                            <p className="hidden sm:block  text-xs text-gray-500 dark:text-gray-400">
-                              SVG, PNG, JPG or GIF (MAX. 120x120px)
-                            </p>
+                            <UploadPrompt
+                              hint="SVG, PNG, JPG or GIF (MAX. 120x120px)"
+                              iconClassName="dark:text-zinc-400"
+                              textClassName="hidden sm:block dark:text-gray-400"
+                            />
                           </div>
                           <input
                             required
@@ -374,4 +305,4 @@ const createProductpage = (props: { params: Promise<{ storeId: number }> }) => {
   );
 };
 
-export default createProductpage;
+export default CreateProductPage;
