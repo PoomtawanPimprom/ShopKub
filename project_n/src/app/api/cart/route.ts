@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireUser } from "@/lib/api/auth";
 import { describeRequestError } from "@/lib/api/requestError";
 import { withErrorHandler } from "@/lib/api/routeHandler";
 import prisma from "@/lib/prisma/db";
@@ -31,7 +32,8 @@ function cartErrorResponse(error: any) {
 }
 
 export const POST = withErrorHandler(async (request) => {
-  const { userId, productId, color, size, quantity } = await request.json();
+  const { id: userId } = await requireUser();
+  const { productId, color, size, quantity } = await request.json();
 
   const existingItem = await prisma.cartItem.findFirst({
     where: { userId, productId, color, size },

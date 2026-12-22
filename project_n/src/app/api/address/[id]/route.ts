@@ -1,9 +1,20 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
+import { requireSelfOrAdmin } from "@/lib/api/auth";
 import { rethrowAs, withErrorHandler } from "@/lib/api/routeHandler";
 import { AddressStatusId } from "@/lib/constants";
 import prisma from "@/lib/prisma/db";
 import { clearDefaultAddresses, toAddressData } from "../addressData";
+
+/** Checks that the address belongs to the logged-in user (or that they are an admin). */
+async function requireAddressOwner(addressId: number) {
+  const address = await prisma.userAddress.findUnique({
+    where: { id: addressId },
+    select: { userId: true },
+  });
+  await requireSelfOrAdmin(address?.userId);
+  return address;
+}
 
 function deleteErrorResponse(error: unknown) {
   console.error(error);
@@ -28,6 +39,7 @@ function deleteErrorResponse(error: unknown) {
 
 // Addresses of a user (id = userId)
 export const GET = withErrorHandler<{ id: string }>(async (_request, { id }) => {
+  await requireSelfOrAdmin(id);
   const addresses = await prisma.userAddress.findMany({
     where: { userId: Number(id) },
   });
@@ -37,12 +49,15 @@ export const GET = withErrorHandler<{ id: string }>(async (_request, { id }) => 
 // id = addressId
 export const PUT = withErrorHandler<{ id: string }>(async (request, { id }) => {
   const addressId = Number(id);
+  const target = await requireAddressOwner(addressId);
   const body = await request.json();
   const { addressStatusId } = body;
 
-  if (addressStatusId === AddressStatusId.Default) {
-    // NOTE: not limited to the owner of this address, so it affects every user.
-    await clearDefaultAddresses({ id: { not: addressId } });
+  if (target && addressStatusId === AddressStatusId.Default) {
+    await clearDefaultAddresses({
+      userId: target.userId,
+      id: { not: addressId },
+    });
   }
   const address = await prisma.userAddress.update({
     where: { id: addressId },
@@ -54,7 +69,9 @@ export const PUT = withErrorHandler<{ id: string }>(async (request, { id }) => {
 // id = addressId
 export const DELETE = withErrorHandler<{ id: string }>(
   async (_request, { id }) => {
-    await prisma.userAddress.delete({ where: { id: Number(id) } });
+    const addressId = Number(id);
+    await requireAddressOwner(addressId);
+    await prisma.userAddress.delete({ where: { id: addressId } });
     return new NextResponse("Address delete successfully", { status: 200 });
   },
   deleteErrorResponse

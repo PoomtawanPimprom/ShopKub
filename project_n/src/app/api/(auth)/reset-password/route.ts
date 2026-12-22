@@ -6,7 +6,10 @@ import prisma from "@/lib/prisma/db";
 export const POST = withErrorHandler(async (request) => {
   const { token, newPassword } = await request.json();
 
-  const user = await prisma.user.findUnique({ where: { resetToken: token } });
+  const user = await prisma.user.findUnique({
+    where: { resetToken: token },
+    select: { id: true, resetTokenExp: true },
+  });
   if (!user?.resetTokenExp || user.resetTokenExp < new Date()) {
     return NextResponse.json(
       { error: "ตรวจไม่พบ token หรือ token หมดอายุ" },

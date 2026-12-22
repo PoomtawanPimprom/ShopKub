@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireUser } from "@/lib/api/auth";
 import { withErrorHandler } from "@/lib/api/routeHandler";
 import { AddressStatusId } from "@/lib/constants";
 import prisma from "@/lib/prisma/db";
@@ -6,8 +7,9 @@ import { clearDefaultAddresses, toAddressData } from "./addressData";
 
 export const POST = withErrorHandler(
   async (request) => {
+    const { id: userId } = await requireUser();
     const body = await request.json();
-    const { userId, addressStatusId } = body;
+    const { addressStatusId } = body;
 
     if (addressStatusId === AddressStatusId.Default) {
       await clearDefaultAddresses({ userId });

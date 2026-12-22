@@ -22,7 +22,10 @@ function sendResetPasswordEmail(email: string, token: string) {
 export const POST = withErrorHandler(async (request) => {
   const { email } = await request.json();
 
-  const user = await prisma.user.findUnique({ where: { email } });
+  const user = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true, email: true },
+  });
   if (!user) {
     return NextResponse.json(
       { error: "ไม่พบอีเมลที่ใช้งานอีเมลนี้" },
@@ -35,7 +38,9 @@ export const POST = withErrorHandler(async (request) => {
     where: { id: user.id },
     data: { resetToken: token, resetTokenExp: expires },
   });
-  await sendResetPasswordEmail(email, token);
+  // Not the submitted address: the database may match a look-alike of it
+  // (case and accents are ignored), which can belong to someone else.
+  await sendResetPasswordEmail(user.email, token);
 
   return NextResponse.json({ message: "Reset password email sent" });
 }, jsonError({ error: "Internal server error" }));

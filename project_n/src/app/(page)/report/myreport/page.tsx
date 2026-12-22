@@ -15,7 +15,6 @@ export default async function MyReportPage() {
     where: { userId: userId },
     include: {
       product: true,
-      user: true,
       reportCategory: true,
       reportStatus: true,
     },

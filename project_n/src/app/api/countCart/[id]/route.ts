@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireSelfOrAdmin } from "@/lib/api/auth";
 import { withErrorHandler } from "@/lib/api/routeHandler";
 import prisma from "@/lib/prisma/db";
 
@@ -8,6 +9,7 @@ export const GET = withErrorHandler<{ id: string }>(async (_request, { id }) => 
   if (isNaN(userId)) {
     return new NextResponse("Invalid user ID", { status: 400 });
   }
+  await requireSelfOrAdmin(userId);
 
   const cartItems = await prisma.cartItem.findMany({
     where: { userId },

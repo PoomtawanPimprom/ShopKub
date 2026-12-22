@@ -5,6 +5,9 @@ const API_URL = "/api/cart";
 // id = userId
 export async function getCartById(id: number) {
   const res = await fetchJson("GET", `${API_URL}/${id}`);
+  if (!res.ok) {
+    throw new Error("Failed to fetch cart");
+  }
   return res.json();
 }
 

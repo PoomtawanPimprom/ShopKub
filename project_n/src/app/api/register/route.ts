@@ -4,6 +4,7 @@ import bcrypt from "bcrypt";
 import { jsonError } from "@/lib/api/routeHandler";
 import { sendMail } from "@/lib/mailer";
 import prisma from "@/lib/prisma/db";
+import { RegisterSchema } from "@/lib/zod/Schema";
 
 const DEFAULT_PROFILE_URL =
   "https://firebasestorage.googleapis.com/v0/b/project-n-eff9b.firebasestorage.app/o/user-profile.png?alt=media&token=30d9c36c-1638-42d5-82e7-fbd9e6f3e438";
@@ -37,6 +38,13 @@ export async function POST(request: NextRequest) {
   if (!username && !email && !password) {
     return NextResponse.json(
       { success: false, message: "โปรดกรอกข้อมูลให้ครบถ้วน" },
+      { status: 400 }
+    );
+  }
+  const validation = RegisterSchema.safeParse({ username, email, password });
+  if (!validation.success) {
+    return NextResponse.json(
+      { success: false, message: validation.error.issues[0].message },
       { status: 400 }
     );
   }
