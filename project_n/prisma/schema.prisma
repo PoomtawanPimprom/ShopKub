@@ -235,7 +235,13 @@ model OrderItem {
   createdAt     DateTime  @default(now())
   reportAt      DateTime?
 
+  // ราคาต่อชิ้นที่ผู้ซื้อจ่ายจริง บันทึกตอนชำระเงิน
+  unitPrice Float?
+
   Already_withdrawn Int @default(0)
+  // คำขอเบิกที่รวมรายการนี้ไว้
+  withdrawalRequestId Int?
+  withdrawalRequest   WithdrawalRequest? @relation(fields: [withdrawalRequestId], references: [id])
 
   orderDetailId     Int
   orderDetail       OrderDetail?     @relation(fields: [orderDetailId], references: [id])
@@ -276,6 +282,8 @@ model OrderDetail {
 model Payment {
   id        Int       @id @default(autoincrement())
   moneySlip String?
+  // เลขอ้างอิงของสลิป ใช้ได้ครั้งเดียว
+  slipRef   String?   @unique
   createAt  DateTime  @default(now())
   updatedAt DateTime? @updatedAt
 
@@ -357,6 +365,8 @@ model WithdrawalRequest {
   approvedById Int? // Admin ที่อนุมัติ
   approvedBy   User?     @relation("ApprovedWithdrawals", fields: [approvedById], references: [id])
   approvedAt   DateTime? // เวลาอนุมัติ
+
+  orderItems OrderItem[]
 }
 
 model WithdrawalStatus {

@@ -35,9 +35,20 @@ export const POST = withErrorHandler(async (request) => {
   }
 
   await prisma.$transaction(async (tx) => {
+    const { id: withdrawalRequestId } = await tx.withdrawalRequest.create({
+      data: {
+        storeId,
+        amount: withdrawable,
+        bookBankId: bookBank.id,
+        statusId: WithdrawalStatusId.Pending,
+      },
+    });
     // Fails when another request took some of the items in the meantime.
     const claimed = await tx.orderItem.updateMany({
-      data: { Already_withdrawn: WithdrawnState.Requested },
+      data: {
+        Already_withdrawn: WithdrawnState.Requested,
+        withdrawalRequestId,
+      },
       where: {
         id: { in: orderItemIds },
         Already_withdrawn: WithdrawnState.NotWithdrawn,
@@ -46,21 +57,6 @@ export const POST = withErrorHandler(async (request) => {
     if (claimed.count !== orderItemIds.length) {
       throw new Error("The balance changed during the request");
     }
-    await tx.orderItem.updateMany({
-      data: { Already_withdrawn: WithdrawnState.Requested },
-      where: {
-        storeId,
-        Already_withdrawn: { not: WithdrawnState.Withdrawn },
-      },
-    });
-    await tx.withdrawalRequest.create({
-      data: {
-        storeId,
-        amount: withdrawable,
-        bookBankId: bookBank.id,
-        statusId: WithdrawalStatusId.Pending,
-      },
-    });
   });
   return NextResponse.json({
     success: true,

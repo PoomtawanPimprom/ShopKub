@@ -23,7 +23,10 @@ export function withoutEmptyOrders<T extends { OrderItem: unknown[] }>(
   return orders.filter((order) => order.OrderItem.length > 0);
 }
 
-/** PUT handler shared by toReceive and waitToShip (id = orderItemId). */
+/**
+ * PUT handler shared by toReceive and waitToShip (id = orderItemId). A shipped
+ * item can no longer be cancelled: the store may have withdrawn its money.
+ */
 export const cancelOrderItem = withErrorHandler<{ id: string }>(
   async (_request, { id }) => {
     const orderItem = Number(id)
@@ -34,10 +37,16 @@ export const cancelOrderItem = withErrorHandler<{ id: string }>(
       : null;
     await requireSelfOrAdmin(orderItem?.orderDetail?.userId);
 
-    await prisma.orderItem.update({
-      where: { id: Number(id) },
+    const { count } = await prisma.orderItem.updateMany({
+      where: { id: Number(id), orderItemStatusId: OrderItemStatusId.ToShip },
       data: { orderItemStatusId: OrderItemStatusId.Cancelled },
     });
+    if (count === 0) {
+      return NextResponse.json(
+        { message: "ยกเลิกได้เฉพาะสินค้าที่ยังไม่จัดส่ง" },
+        { status: 400 }
+      );
+    }
     return NextResponse.json(
       { message: "update successfully" },
       { status: 200 }

@@ -16,6 +16,7 @@ export async function requireOpenOrder(orderDetailId: unknown) {
           discount: { select: { discountAmount: true } },
           OrderItem: {
             select: {
+              id: true,
               quantity: true,
               product: { select: { price: true } },
             },

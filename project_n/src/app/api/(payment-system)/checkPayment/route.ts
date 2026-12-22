@@ -10,7 +10,7 @@ import {
 import { sendMail } from "@/lib/mailer";
 import prisma from "@/lib/prisma/db";
 import { getAmountDue, requireOpenOrder } from "../order";
-import { SlipError, markMoneySlip, slipMarker, verifySlip } from "../slip";
+import { SlipError, verifySlip } from "../slip";
 
 const LOW_STOCK_THRESHOLD = 5;
 
@@ -34,25 +34,16 @@ function sendToShipAlert(storeEmail: string) {
 
 /**
  * Marks the payment and its order as paid by the slip and returns the order's
- * items. Serializable, so that a slip sent twice at once cannot pay twice.
+ * items. The slip's reference is unique, so a slip cannot pay twice.
  */
-function markOrderAsPaid(
+async function markOrderAsPaid(
   order: Awaited<ReturnType<typeof requireOpenOrder>>,
   paymentId: number,
-  transRef: string,
+  slipRef: string,
   userAddressId?: number
 ): Promise<OrderItem[]> {
-  return prisma.$transaction(
-    async (tx) => {
-      const usedSlip = await tx.payment.findFirst({
-        where: {
-          paymentStatusId: PaymentStatusId.Paid,
-          moneySlip: { endsWith: slipMarker(transRef) },
-        },
-        select: { id: true },
-      });
-      if (usedSlip) throw new SlipError("สลิปนี้ถูกใช้ไปแล้ว");
-
+  try {
+    return await prisma.$transaction(async (tx) => {
       // Fails when the order changed after its amount was calculated.
       await tx.orderDetail.update({
         where: {
@@ -64,24 +55,32 @@ function markOrderAsPaid(
         },
         data: { orderStatusId: OrderStatusId.Completed },
       });
-      const payment = await tx.payment.findUniqueOrThrow({
-        where: { id: paymentId },
-      });
       await tx.payment.update({
         where: { id: paymentId },
-        data: {
-          paymentStatusId: PaymentStatusId.Paid,
-          moneySlip: markMoneySlip(payment.moneySlip, transRef),
-        },
+        data: { paymentStatusId: PaymentStatusId.Paid, slipRef },
       });
-      await tx.orderItem.updateMany({
-        where: { orderDetailId: order.id },
-        data: { orderItemStatusId: OrderItemStatusId.ToShip, userAddressId },
-      });
+      // Keep the price that was paid: the store can change the product's later.
+      for (const { id, product } of order.OrderItem) {
+        await tx.orderItem.update({
+          where: { id },
+          data: {
+            orderItemStatusId: OrderItemStatusId.ToShip,
+            userAddressId,
+            unitPrice: product.price,
+          },
+        });
+      }
       return tx.orderItem.findMany({ where: { orderDetailId: order.id } });
-    },
-    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
-  );
+    });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      throw new SlipError("สลิปนี้ถูกใช้ไปแล้ว");
+    }
+    throw error;
+  }
 }
 
 /** Moves the ordered quantity from stock to the product's sales counter. */
