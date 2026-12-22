@@ -1,19 +1,19 @@
 "use client";
 import { useEffect, useState } from "react";
 import MenuLeft from "../menuleft";
+import { createEmptyUser } from "../emptyUser";
 import { Eye, EyeClosed } from "lucide-react";
 import { userInterface } from "@/app/interface/userInterface";
-import { getUserById, updateUserById } from "@/app/service/profile/service";
+import { getUserById } from "@/app/service/profile/service";
 import { useToast } from "@/hooks/use-toast";
-import { useRouter } from 'next/navigation';
 import { useSession } from "next-auth/react";
+import { getErrorMessage } from "@/app/component/formErrors";
 import { updatePassword } from "@/app/service/password/service";
 import { Separator } from "@/app/components/ui/separator";
 
 export default function Password() {
     const { toast } = useToast();
     const { data: session } = useSession();
-    const router = useRouter();
 
     const [currentPassword, setCurrentPassword] = useState("");
     const [newPassword, setNewPassword] = useState("");
@@ -23,22 +23,7 @@ export default function Password() {
     const [showNewPass, setNewPass] = useState(false);
     const [showConfirmPass, setConfirmPass] = useState(false);
 
-    const [userData, setUserData] = useState<userInterface>({
-        id: 0,
-        name: "",
-        username: "",
-        password: "",
-        email: "",
-        mobile: "",
-        birthdate: new Date(),
-        profile: "",
-        saler: false,
-        genderId: 0,
-        roleId: 0,
-        userStatusId: 0,
-        resetToken: "",
-        resetTokenExp: new Date(),
-    });
+    const [userData, setUserData] = useState<userInterface>(createEmptyUser);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -67,8 +52,10 @@ export default function Password() {
             setCurrentPassword("");
             setNewPassword("");
             setConfirmPassword("");
-        } catch (error: any) {
-            const errorMsg = error?.response?.data?.error || error?.message || "เกิดข้อผิดพลาดขณะเปลี่ยนรหัสผ่าน";
+        } catch (error) {
+            const responseError = (error as { response?: { data?: { error?: string } } })
+                ?.response?.data?.error;
+            const errorMsg = responseError || getErrorMessage(error) || "เกิดข้อผิดพลาดขณะเปลี่ยนรหัสผ่าน";
         
             toast({
                 title: "Error",
@@ -81,7 +68,6 @@ export default function Password() {
     const fetchUserData = async () => {
         const res = await getUserById(Number(session?.user.id));
         setUserData(res);
-        console.log(res);
     }
 
     useEffect(() => {

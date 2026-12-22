@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import MenuLeft from '../menuleft';
+import { createEmptyUser } from "../emptyUser";
 import { Separator } from "@/app/components/ui/separator"
 import { deleteAddress, getUserAddress } from "@/app/service/address/service";
 import { userAddressInterface } from "@/app/interface/userAddressInterface";
@@ -12,36 +13,17 @@ import { FaRegTrashAlt } from "react-icons/fa";
 import { CreateAddressDialog } from "./CreateAddressDialog";
 import { EditAddressDialog } from "./EditAddressDialog";
 
+const ADDRESSES_PER_PAGE = 5;
 
-export default function editAddress() {
+export default function AddressPage() {
     const { data: session } = useSession();
     const userId = useMemo(() => Number(session?.user.id), [session?.user.id]);
     const [addresses, setAddresses] = useState<userAddressInterface[]>([]);
-    const [userData, setUserData] = useState<userInterface>({
-        id: 0,
-        name: "",
-        username: "",
-        password: "",
-        email: "",
-        mobile: "",
-        birthdate: new Date(),
-        profile: "",
-        saler: false,
-        genderId: 0,
-        roleId: 0,
-        userStatusId: 0,
-        resetToken: "",
-        resetTokenExp: new Date(),
-    });
+    const [userData, setUserData] = useState<userInterface>(createEmptyUser);
 
     // Pagination states
     const [currentPage, setCurrentPage] = useState(1);
-    const addressesPerPage = 5;
 
-    // const fetchAddressData = async () => {
-    //     const userAddress = await getUserAddress(Number(session?.user.id));
-    //     setAddresses(userAddress)
-    // }
     const fetchAddressData = useCallback(async () => {
         if (!userId) return;
         const userAddress = await getUserAddress(userId);
@@ -53,11 +35,6 @@ export default function editAddress() {
         fetchAddressData();
       }, [fetchAddressData]);
     
-
-    // const fetchUserData = async () => {
-    //     const res = await getUserById(Number(session?.user.id));
-    //     setUserData(res);
-    // }
     const fetchUserData = useCallback(async () => {
         if (!userId) return;
         const res = await getUserById(userId);
@@ -69,22 +46,22 @@ export default function editAddress() {
         fetchUserData();
     }, [session]);
 
-     // Handle pagination
-     const indexOfLastAddress = currentPage * addressesPerPage;
-     const indexOfFirstAddress = indexOfLastAddress - addressesPerPage;
-     const currentAddresses = addresses.slice(indexOfFirstAddress, indexOfLastAddress);
- 
-     const nextPage = () => {
-         if (currentPage < Math.ceil(addresses.length / addressesPerPage)) {
-             setCurrentPage(prev => prev + 1);
-         }
-     };
- 
-     const prevPage = () => {
-         if (currentPage > 1) {
-             setCurrentPage(prev => prev - 1);
-         }
-     };
+    // Pagination
+    const totalPages = Math.ceil(addresses.length / ADDRESSES_PER_PAGE);
+    const firstIndex = (currentPage - 1) * ADDRESSES_PER_PAGE;
+    const currentAddresses = addresses.slice(firstIndex, firstIndex + ADDRESSES_PER_PAGE);
+
+    const nextPage = () => {
+        if (currentPage < totalPages) {
+            setCurrentPage(prev => prev + 1);
+        }
+    };
+
+    const prevPage = () => {
+        if (currentPage > 1) {
+            setCurrentPage(prev => prev - 1);
+        }
+    };
 
     return (
         <section id="profile">
@@ -147,7 +124,7 @@ export default function editAddress() {
                         <button onClick={prevPage}  className={`px-4 py-2 text-white bg-gray-500 rounded-lg ${currentPage === 1 ? "hidden" : ""}`}>
                             Prev
                         </button>
-                        <button  onClick={nextPage} className={`px-4 py-2 text-white bg-gray-500 rounded-lg ${currentPage === Math.ceil(addresses.length / addressesPerPage) ? "hidden" : ""}`} >
+                        <button  onClick={nextPage} className={`px-4 py-2 text-white bg-gray-500 rounded-lg ${currentPage === totalPages ? "hidden" : ""}`} >
                             Next
                         </button>
                     </div>

@@ -1,40 +1,23 @@
 "use client";
 import { useEffect, useState } from "react";
 import MenuLeft from "../menuleft";
+import { createEmptyUser } from "../emptyUser";
 import { userInterface } from "@/app/interface/userInterface";
 import { useSession } from "next-auth/react";
-import { useToast } from "@/hooks/use-toast";
 import { getUserById } from "@/app/service/profile/service";
-import CouponCard from "./components/CouponCard"; // Import คูปองที่เราสร้าง
+import CouponCard from "./components/CouponCard";
 import { discountInterface } from "@/app/interface/discountInterface";
 import { getUsedDiscount } from "@/app/service/usedDiscount/service";
 import { Separator } from "@/app/components/ui/separator";
 
 export default function Voucher() {
   const { data: session } = useSession();
-  const { toast } = useToast();
   const [ coupon , setCoupon ] = useState<discountInterface[]>([]);
-  const [userData, setUserData] = useState<userInterface>({
-    id: 0,
-    name: "",
-    username: "",
-    password: "",
-    email: "",
-    mobile: "",
-    birthdate: new Date(),
-    profile: "",
-    saler: false,
-    genderId: 0,
-    roleId: 0,
-    userStatusId: 0,
-    resetToken: "",
-    resetTokenExp: new Date(),
-  });
+  const [userData, setUserData] = useState<userInterface>(createEmptyUser);
 
   const fetchUsedCoupon = async () => {
     const res = await getUsedDiscount();
     setCoupon(res);
-    console.log(res)
   }
 
   const fetchUserData = async () => {
