@@ -3,6 +3,9 @@ import { jsonError, withErrorHandler } from "@/lib/api/routeHandler";
 import { generateResetToken } from "@/lib/auth";
 import { sendMail } from "@/lib/mailer";
 import prisma from "@/lib/prisma/db";
+import { createRateLimiter } from "@/lib/rateLimit";
+
+const resetEmails = createRateLimiter(3, 15 * 60 * 1000);
 
 function sendResetPasswordEmail(email: string, token: string) {
   return sendMail({
@@ -30,6 +33,13 @@ export const POST = withErrorHandler(async (request) => {
     return NextResponse.json(
       { error: "ไม่พบอีเมลที่ใช้งานอีเมลนี้" },
       { status: 404 }
+    );
+  }
+
+  if (!resetEmails.allow(user.id)) {
+    return NextResponse.json(
+      { error: "ขอรีเซ็ตรหัสผ่านบ่อยเกินไป กรุณารอ 15 นาที" },
+      { status: 429 }
     );
   }
 
