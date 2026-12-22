@@ -45,8 +45,9 @@ async function markOrderAsPaid(
 ): Promise<OrderItem[]> {
   try {
     return await prisma.$transaction(async (tx) => {
-      // Fails when the order changed after its amount was calculated.
-      await tx.orderDetail.update({
+      // Matches nothing when the order changed after its amount was calculated,
+      // or was paid by a simultaneous request.
+      const { count } = await tx.orderDetail.updateMany({
         where: {
           id: order.id,
           orderStatusId: OrderStatusId.InProgress,
@@ -56,6 +57,9 @@ async function markOrderAsPaid(
         },
         data: { orderStatusId: OrderStatusId.Completed },
       });
+      if (count === 0) {
+        throw new Error("รายการสั่งซื้อมีการเปลี่ยนแปลง กรุณาลองใหม่");
+      }
       await tx.payment.update({
         where: { id: paymentId },
         data: { paymentStatusId: PaymentStatusId.Paid, slipRef },
