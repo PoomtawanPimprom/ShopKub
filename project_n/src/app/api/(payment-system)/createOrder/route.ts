@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/api/auth";
 import { jsonError, withErrorHandler } from "@/lib/api/routeHandler";
 import { OrderItemStatusId, OrderStatusId } from "@/lib/constants";
 import prisma from "@/lib/prisma/db";
+import { requireStock, StockError } from "../stock";
 
 const DEFAULT_TRANSPORT_ID = 1;
 
@@ -18,6 +19,13 @@ const invalidOrder = () =>
     { message: "โปรดเลือกสินค้าที่ต้องการชำระ" },
     { status: 400 }
   );
+
+function orderErrorResponse(error: unknown) {
+  if (error instanceof StockError) {
+    return NextResponse.json({ message: error.message }, { status: 400 });
+  }
+  return jsonError((message) => ({ error: message }))(error);
+}
 
 export const POST = withErrorHandler(async (request) => {
   const user = await requireUser();
@@ -52,6 +60,9 @@ export const POST = withErrorHandler(async (request) => {
     });
   }
 
+  // Checked before the buyer transfers any money.
+  await requireStock(prisma, orderItems);
+
   const orderDetail = await prisma.orderDetail.create({
     data: {
       userId: user.id,
@@ -72,4 +83,4 @@ export const POST = withErrorHandler(async (request) => {
     { message: "crate order success", orderDetailId: orderDetail.id },
     { status: 200 }
   );
-}, jsonError((message) => ({ error: message })));
+}, orderErrorResponse);
