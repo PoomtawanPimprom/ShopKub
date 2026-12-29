@@ -1,27 +1,38 @@
 "use client";
 
-import { favoriteInterface } from "@/app/interface/favoriteInterface";
-import { createFavorite, deleteFavoriteByid, getFavoriteByProductIdAndUserId } from "@/app/service/favorite/service";
-import { useToast } from "@/hooks/use-toast";
+import { Heart } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
-import { FaHeart, FaRegHeart } from "react-icons/fa";
+import { favoriteInterface } from "@/app/interface/favoriteInterface";
+import {
+  createFavorite,
+  deleteFavoriteByid,
+  getFavoriteByProductIdAndUserId,
+} from "@/app/service/favorite/service";
+import { useToast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
 
 interface propInterface {
-    productId: number;
-    userId: number;
+  productId: number;
+  userId: number;
 }
 
 export default function LikeButtonProductPage(prop: propInterface) {
   const [isFavorite, setIsFavorite] = useState<boolean | null>(null);
-  const [favoriteData, setFavoriteData] = useState<favoriteInterface | null>(null);
-  const {toast} = useToast()
-  const {data:session} = useSession()
+  const [favoriteData, setFavoriteData] = useState<favoriteInterface | null>(
+    null
+  );
+  const { toast } = useToast();
+  const { data: session } = useSession();
+
   const fetchData = async () => {
-    if(!session){
-      return
+    if (!session) {
+      return;
     }
-    const dataFavorite = await getFavoriteByProductIdAndUserId(prop.productId, prop.userId);
+    const dataFavorite = await getFavoriteByProductIdAndUserId(
+      prop.productId,
+      prop.userId
+    );
     setFavoriteData(dataFavorite);
     setIsFavorite(dataFavorite !== null); // อัปเดต isFavorite เมื่อได้ข้อมูล
   };
@@ -31,49 +42,41 @@ export default function LikeButtonProductPage(prop: propInterface) {
   }, []);
 
   const handleOnClick = async () => {
-    if(!session){
+    if (!session) {
       toast({
-        variant:"destructive",
-        description:"โปรดลงชื่อผู้ใช้งาน"
-      })
-      return
+        variant: "destructive",
+        description: "เข้าสู่ระบบก่อน แล้วค่อยกดถูกใจ",
+      });
+      return;
     }
-    
-    if (isFavorite === null) return; 
-    
-    setIsFavorite(!isFavorite); 
-    
+
+    if (isFavorite === null) return;
+
+    setIsFavorite(!isFavorite);
+
     if (isFavorite) {
       await deleteFavoriteByid(favoriteData!.id);
-      toast({
-        variant:"success",
-        description:"ลบออกรายงานโปรดเรียบร้อย"
-      })
+      toast({ description: "เอาออกจากสินค้าที่ชอบแล้ว" });
     } else {
-      const data = {
-        userId: prop.userId,
-        productId: prop.productId,
-      };
-      await createFavorite(data);
-            toast({
-        variant:"success",
-        description:"เพิ่มเข้ารายงานโปรดเรียบร้อย"
-      })
+      await createFavorite({ userId: prop.userId, productId: prop.productId });
+      toast({ description: "เก็บไว้ในสินค้าที่ชอบแล้ว" });
     }
-    
-    fetchData(); 
+
+    fetchData();
   };
 
   return (
-    <button 
+    <button
+      type="button"
+      aria-label="ถูกใจ"
+      aria-pressed={!!isFavorite}
       onClick={handleOnClick}
-      className="px-2 py-2 w-full h-full rounded-md border border-gray-300 hover:border-gray-600 text-2xl duration-50"
-    >
-      {isFavorite ? (
-        <FaHeart className="text-red-500" />
-      ) : (
-        <FaRegHeart className="hover:text-red-500" />
+      className={cn(
+        "grid place-items-center w-12 h-12 shrink-0 rounded-lg border border-gray-300 hover:border-red-500 dark:border-zinc-600 dark:hover:border-red-400",
+        isFavorite && "text-red-600 dark:text-red-400"
       )}
+    >
+      <Heart className={cn("w-6 h-6", isFavorite && "fill-current")} />
     </button>
   );
 }

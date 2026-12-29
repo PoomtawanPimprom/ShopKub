@@ -6,7 +6,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/app/components/ui/dialog";
-import LoadingLabel from "@/app/component/LoadingLabel";
+import { OUTLINE_BUTTON, PRIMARY_BUTTON } from "@/app/component/styles";
 import BankAccountForm from "./BankAccountForm";
 import { WithDrawalBookBankInterface } from "@/app/interface/withDrawalBookBankInterface";
 import { bankAccountSchema, validateWithZod } from "@/lib/zod/Schema";
@@ -15,8 +15,7 @@ import {
   updateBookBankById,
 } from "@/app/service/withdrawal-bookBank/servive";
 import { useToast } from "@/hooks/use-toast";
-import { Trash2 } from "lucide-react";
-import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
+import ConfirmDeleteDialog from "../../ConfirmDeleteDialog";
 import { createEmptyBankAccount, toastWithdrawalError } from "./withdrawalForm";
 
 interface EditBookBankDialogProps {
@@ -56,6 +55,7 @@ const EditBookBankDialog = ({
         description: res.message,
       });
       fetchAllBook();
+      setDialogConfirmDeleteOpen(false);
       onClose();
     } catch (error) {
       toastWithdrawalError(error);
@@ -71,7 +71,7 @@ const EditBookBankDialog = ({
         bankName: formData.bankName,
         accountName: formData.accountName,
         accountNumber: formData.accountNumber,
-        bankId: formData.bankId,
+        bookBankTypeId: formData.bankId,
       };
       validateWithZod(bankAccountSchema, data);
       const res = await updateBookBankById(bookBank!.id, data);
@@ -103,54 +103,43 @@ const EditBookBankDialog = ({
     }
   }, [bookBank]);
   return (
-    <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>แก้ไขบัญชีธนาคาร</DialogTitle>
-        </DialogHeader>
-        <BankAccountForm formData={formData} onChange={handleFormChange} />
-        <div className="w-full  p-1 rounded-lg">
-          <div className="flex justify-between items-center w-full pt-4 border-t border-gray-200">
-            <div>
-              <button
-                onClick={() => setDialogConfirmDeleteOpen(true)}
-                className="flex items-center gap-2 px-4 py-2 bg-red-500 text-white rounded-md hover:bg-red-600 transition-colors focus:outline-none focus:ring-2 focus:ring-red-400 focus:ring-opacity-50 shadow-sm"
-              >
-                <Trash2 size={18} />
-                <span>ลบ</span>
-              </button>
-            </div>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-4 py-2 text-gray-700 border border-gray-300 rounded-md hover:bg-gray-100 transition-colors focus:outline-none focus:ring-2 focus:ring-gray-300"
-              >
-                ยกเลิก
-              </button>
-              <button
-                disabled={isLoading}
-                type="button"
-                onClick={handleSubmit}
-                className="bg-primary hover:bg-primary/80 px-4 py-2 text-white rounded-md transition-colors focus:outline-none focus:ring-2 focus:ring-blue-400 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isLoading ? (
-                  <LoadingLabel>กำลังทำบันทึก...</LoadingLabel>
-                ) : (
-                  "บันทึก"
-                )}
-              </button>
-            </div>
+    <>
+      <Dialog open={open} onOpenChange={onClose}>
+        <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>แก้ไขบัญชีธนาคาร</DialogTitle>
+          </DialogHeader>
+          <BankAccountForm formData={formData} onChange={handleFormChange} />
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={onClose} className={OUTLINE_BUTTON}>
+              ยกเลิก
+            </button>
+            <button
+              disabled={isLoading}
+              type="button"
+              onClick={handleSubmit}
+              className={PRIMARY_BUTTON}
+            >
+              {isLoading ? "กำลังบันทึก..." : "บันทึก"}
+            </button>
           </div>
-        </div>
-      </DialogContent>
+          <button
+            type="button"
+            onClick={() => setDialogConfirmDeleteOpen(true)}
+            className="min-h-[44px] font-medium text-red-700 underline-offset-4 hover:underline dark:text-red-400"
+          >
+            ลบบัญชีนี้
+          </button>
+        </DialogContent>
+      </Dialog>
       <ConfirmDeleteDialog
+        title={`ลบบัญชี ${bookBank?.accountNumber ?? ""} ใช่ไหม`}
         loading={isLoading}
         open={dialogConfirmDeleteOpen}
         onClose={() => setDialogConfirmDeleteOpen(false)}
-        deleteFunc={handleDelete}
+        onConfirm={handleDelete}
       />
-    </Dialog>
+    </>
   );
 };
 

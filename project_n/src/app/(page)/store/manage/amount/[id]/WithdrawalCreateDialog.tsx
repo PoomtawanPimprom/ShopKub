@@ -4,12 +4,10 @@ import { useState } from "react";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/app/components/ui/dialog";
-import LoadingLabel from "@/app/component/LoadingLabel";
+import { OUTLINE_BUTTON, PRIMARY_BUTTON } from "@/app/component/styles";
 import BankAccountForm from "./BankAccountForm";
 import { createEmptyBankAccount, toastWithdrawalError } from "./withdrawalForm";
 import { useToast } from "@/hooks/use-toast";
@@ -20,12 +18,15 @@ import { createBookBank } from "@/app/service/withdrawal-bookBank/servive";
 interface WithdrawalCreateDialogProps {
   open: boolean;
   onClose: () => void;
+  /** The first account becomes the default one. */
+  isFirst: boolean;
   fetchAllBook: () => void;
 }
 
 export default function WithdrawalCreateDialog({
   open,
   onClose,
+  isFirst,
   fetchAllBook,
 }: WithdrawalCreateDialogProps) {
   const { data: session } = useSession();
@@ -34,7 +35,7 @@ export default function WithdrawalCreateDialog({
 
   const [formData, setFormData] = useState(createEmptyBankAccount);
 
-  const handleWithdraw = async () => {
+  const handleCreate = async () => {
     try {
       setIsLoading(true);
       const data = {
@@ -43,6 +44,7 @@ export default function WithdrawalCreateDialog({
         accountNumber: formData.accountNumber,
         accountName: formData.accountName,
         bankName: formData.bankName,
+        Default: isFirst,
       };
       validateWithZod(bankAccountSchema, data);
       const res = await createBookBank(data);
@@ -73,35 +75,26 @@ export default function WithdrawalCreateDialog({
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
         <DialogHeader>
-          <DialogTitle>บันทึกข้อมูลบัญชีพนักงาน</DialogTitle>
-          <DialogDescription>
-            กรุณากรอกข้อมูลบัญชีธนาคารของท่านเพื่อรับเงิน
-          </DialogDescription>
+          <DialogTitle>เพิ่มบัญชีธนาคาร</DialogTitle>
         </DialogHeader>
 
         <BankAccountForm formData={formData} onChange={handleFormChange} />
 
-        <DialogFooter className="flex justify-between sm:justify-between text-white">
-          <button
-            className="px-4 py-2 rounded-md bg-zinc-500"
-            onClick={onClose}
-          >
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" className={OUTLINE_BUTTON} onClick={onClose}>
             ยกเลิก
           </button>
           <button
-            onClick={handleWithdraw}
+            type="button"
+            onClick={handleCreate}
             disabled={isLoading}
-            className="bg-primary hover:bg-primary/80 px-4 py-2 rounded-md"
+            className={PRIMARY_BUTTON}
           >
-            {isLoading ? (
-              <LoadingLabel>กำลังทำรายการ...</LoadingLabel>
-            ) : (
-              "เบิกเงิน"
-            )}
+            {isLoading ? "กำลังบันทึก..." : "บันทึกบัญชี"}
           </button>
-        </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   );

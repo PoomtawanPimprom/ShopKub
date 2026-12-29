@@ -1,5 +1,6 @@
+// A fixed commit: these files were later moved and renamed on the main branch.
 const THAI_PROVINCE_DATA_URL =
-  "https://raw.githubusercontent.com/kongvut/thai-province-data/master";
+  "https://raw.githubusercontent.com/kongvut/thai-province-data/99533829a9675efb0d44e760a0214ddf324d28b0";
 
 export type Province = {
   id: number;
@@ -24,6 +25,9 @@ export type SubDistrict = {
 
 const fetchThaiData = async <T,>(fileName: string): Promise<T[]> => {
   const res = await fetch(`${THAI_PROVINCE_DATA_URL}/${fileName}`);
+  if (!res.ok) {
+    throw new Error(`Failed to fetch ${fileName}: ${res.status}`);
+  }
   return res.json();
 };
 

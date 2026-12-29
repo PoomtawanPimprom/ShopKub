@@ -1,6 +1,7 @@
 import { cn } from "@/lib/utils";
 import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
+import { FIELD_ERROR, FIELD_LABEL, TEXT_INPUT } from "./styles";
 
 type InputProp = {
   type: string;
@@ -9,9 +10,13 @@ type InputProp = {
   error?: { message: string };
   onChange: (value: any) => void;
   value: any;
-  placeholder: string;
+  placeholder?: string;
+  /** Short help shown under the field until there is an error. */
+  hint?: string;
   required?: boolean;
   disabled?: boolean;
+  autoComplete?: string;
+  inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
   className?: string;
   labelClassName?: string;
   inputClassName?: string;
@@ -26,107 +31,89 @@ export default function Input({
   value,
   required,
   placeholder,
+  hint,
   disabled,
+  autoComplete,
+  inputMode,
   className,
   labelClassName,
   inputClassName,
 }: InputProp) {
   const [showPassword, setShowPassword] = useState(false);
-  const togglePassword = () => {
-    setShowPassword(!showPassword);
+  const isPassword = type === "password";
+  const messageId = `${name}-message`;
+
+  const fieldProps = {
+    id: name,
+    name,
+    value,
+    placeholder,
+    onChange,
+    disabled,
+    autoComplete,
+    "aria-invalid": !!error,
+    "aria-describedby": error || hint ? messageId : undefined,
   };
-  //check if input is a password and show/hide password icon
-  const inputType = type === "password" && showPassword ? "text" : type;
+  const fieldClassName = cn(
+    TEXT_INPUT,
+    "w-full disabled:cursor-not-allowed disabled:opacity-60",
+    error && "border-red-600 dark:border-red-400",
+    isPassword && "pr-12"
+  );
 
   return (
-    <div className={`w-full  ${className}`}>
+    <div className={cn("w-full", className)}>
       {label && (
-        <label
-          htmlFor={name}
-          className={cn(`block text-xl font-bold mb-2`, labelClassName)}
-        >
+        <label htmlFor={name} className={cn(FIELD_LABEL, labelClassName)}>
           {label}
-          {required && <span className="text-red-500 ml-1">*</span>}
+          {required && (
+            <span className="ml-1 text-red-700 dark:text-red-400">*</span>
+          )}
         </label>
       )}
       <div className="relative">
         {type === "textarea" ? (
-          <textarea id={name} name={name} value={value} placeholder={placeholder} onChange={onChange} disabled={disabled}
-            className={cn(
-              ` bg-white dark:bg-black text-black dark:text-white w-96 h-32 p-3 border rounded-md
-                outline-none border-gray-500 transition-all duration-200 resize-none
-              ${
-                disabled ? "bg-gray-100 text-gray-500 cursor-not-allowed" : "bg-white"
-              }
-              ${
-                error ? "border-red-500 hover:border-red-600 focus:ring-2 focus:ring-red-200" : "border-gray-300 hover:border-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
-              }
-              placeholder:text-gray-400
-              text-sm
-            `,
-              inputClassName
-            )}
+          <textarea
+            {...fieldProps}
+            className={cn(fieldClassName, "block h-32 py-2.5", inputClassName)}
           />
         ) : (
           <input
-            id={name}
-            name={name}
-            type={inputType}
-            value={value}
-            placeholder={placeholder}
-            onChange={onChange}
-            disabled={disabled}
-            className={cn(
-              `
-              bg-white dark:bg-black
-             text-black dark:text-white
-              w-96
-              p-3
-              border
-              rounded-md
-              outline-none
-              border-gray-500
-              transition-all
-              duration-200
-              ${
-                disabled
-                  ? "bg-gray-100 text-gray-500 cursor-not-allowed"
-                  : "bg-white"
-              }
-              ${
-                error
-                  ? "border-red-500 hover:border-red-600 focus:ring-2 focus:ring-red-200"
-                  : "border-gray-300 hover:border-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
-              }
-              placeholder:text-gray-400
-              text-sm
-            `,
-              inputClassName
-            )}
+            {...fieldProps}
+            type={isPassword && showPassword ? "text" : type}
+            inputMode={inputMode}
+            className={cn(fieldClassName, inputClassName)}
           />
         )}
-        {type == "password" && (
-          <>
-            <button
-              type="button"
-              onClick={togglePassword}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-600 hover:text-gray-900 dark:text-white"
-            >
-              {showPassword ? (
-                <EyeOff size={20} className="text-gray-500" />
-              ) : (
-                <Eye size={20} className="text-gray-500" />
-              )}
-            </button>
-          </>
+        {isPassword && (
+          <button
+            type="button"
+            aria-label={showPassword ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
+            onClick={() => setShowPassword(!showPassword)}
+            className="absolute right-0 top-0 grid h-11 w-11 place-items-center rounded-lg text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
+          >
+            {showPassword ? (
+              <EyeOff aria-hidden="true" className="h-5 w-5" />
+            ) : (
+              <Eye aria-hidden="true" className="h-5 w-5" />
+            )}
+          </button>
         )}
       </div>
 
-      {/* Error message with improved styling */}
-      {error?.message && (
-        <p className="text-sm text-red-500 mt-1 animate-fade-in">
+      {error ? (
+        <p id={messageId} className={FIELD_ERROR}>
           {error.message}
         </p>
+      ) : (
+        hint && (
+          <p
+            id={messageId}
+            className="mt-1 text-sm text-gray-600 dark:text-gray-400"
+          >
+            {hint}
+          </p>
+        )
       )}
     </div>
   );

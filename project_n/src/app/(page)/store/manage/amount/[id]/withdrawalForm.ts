@@ -1,4 +1,4 @@
-import { getFieldErrors } from "@/app/component/formErrors";
+import { getErrorMessage, getFieldErrors } from "@/app/component/formErrors";
 import { toast } from "@/hooks/use-toast";
 
 export const createEmptyBankAccount = () => ({
@@ -8,7 +8,7 @@ export const createEmptyBankAccount = () => ({
   bankId: 0,
 });
 
-/** Shows every validation message, or the `error` text of any other failure. */
+/** Shows every validation message, or the message of any other failure. */
 export function toastWithdrawalError(error: unknown) {
   const fieldErrors = getFieldErrors(error);
   toast({
@@ -17,6 +17,6 @@ export function toastWithdrawalError(error: unknown) {
       ? Object.values(fieldErrors)
           .map(({ message }) => message)
           .join(", ")
-      : (error as { error?: string }).error,
+      : getErrorMessage(error),
   });
 }

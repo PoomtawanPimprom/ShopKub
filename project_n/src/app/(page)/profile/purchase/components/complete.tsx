@@ -1,78 +1,73 @@
 "use client";
 
-import { orderDetailInterface } from "@/app/interface/orderDetailInterface";
-import {
-  GetAllOrderItemsComplete,
-} from "@/app/service/orderItem/service";
-import { generateKey } from "@/lib/utils";
-import { NotebookPen, ReceiptText } from "lucide-react";
-import { useEffect, useState } from "react";
-import Link from "next/link";
 import { PDFDownloadLink } from "@react-pdf/renderer";
+import { NotebookPen, ReceiptText } from "lucide-react";
+import Link from "next/link";
 import PrintReceipt from "@/app/(page)/test-print-pdf/receipt";
+import { OUTLINE_BUTTON, PRIMARY_BUTTON } from "@/app/component/styles";
 import { useUser } from "@/app/context/userContext";
+import { orderDetailInterface } from "@/app/interface/orderDetailInterface";
 import OrderItemCard from "./OrderItemCard";
+import { EmptyOrders, ORDER_BOX } from "./OrderList";
 
-export default function Complete() {
-  const {user} = useUser()
-  const [OrderDetailComplete, setOrderDetailComplete] = useState<
-    orderDetailInterface[]
-  >([]);
+const REVIEW_PERIOD_MS = 3 * 24 * 60 * 60 * 1000;
 
-  const fecthdata = async () => {
-    const data = await GetAllOrderItemsComplete(user!.id);
-    setOrderDetailComplete(data);
-  };
+export default function Complete({
+  orders,
+}: {
+  orders: orderDetailInterface[];
+}) {
+  const { user } = useUser();
 
-  useEffect(() => {
-    fecthdata();
-  }, [user]);
+  if (orders.length === 0) {
+    return <EmptyOrders>ยังไม่มีของที่จัดส่งแล้ว</EmptyOrders>;
+  }
 
   return (
-    <div className="max-w-7xl mx-auto p-2 space-y-2 ">
-      {OrderDetailComplete.map((orderDetail) => (
-        <div
-          className="bg-gray-50 dark:bg-zinc-900 shadow-lg hover:shadow-none rounded-lg "
-          key={generateKey()}
-        >
-          <div className="flex h-12 p-2 bg-primary rounded-t-lg">
-            <div className="flex items-center justify-center text-white font-bold text-xl">
-              <p className="">รายการที่ทำเสร็จแล้ว</p>
-            </div>
-            <div className=""></div>
+    <div className="grid gap-4">
+      {orders.map((order) => (
+        <section className={ORDER_BOX} key={order.id}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold">คำสั่งซื้อเลขที่ {order.id}</h2>
+            {user && order.payment && (
+              <PDFDownloadLink
+                document={
+                  <PrintReceipt
+                    user={user}
+                    orderDatail={order}
+                    OrderItems={order.OrderItem!}
+                    payment={order.payment}
+                  />
+                }
+                fileName={`shopkub-receipt-${order.id}.pdf`}
+                className={`${OUTLINE_BUTTON} px-4`}
+              >
+                <ReceiptText aria-hidden="true" className="w-5 h-5" />
+                พิมพ์ใบเสร็จ
+              </PDFDownloadLink>
+            )}
           </div>
-          <div className="space-y-1">
-            {orderDetail.OrderItem?.map((orderItem) => (
-              <div key={orderItem.id}>
+          <ul className="divide-y dark:divide-zinc-700">
+            {order.OrderItem?.map((orderItem) => (
+              <li key={orderItem.id} className="py-4 last:pb-0">
                 <OrderItemCard orderItem={orderItem} />
-                {/* check over 3 day */}
-                {new Date(orderItem.createdAt).getTime() <
-                new Date().getTime() - 3 * 24 * 60 * 60 * 1000 ? (
-                  <></>
-                ) : (
-                  <div
-                    className="flex justify-end gap-2 p-2 bg-zinc-900 "
-                  >
+                {/* Reviews are open for 3 days after the order. */}
+                {Date.now() - new Date(orderItem.createdAt).getTime() <=
+                  REVIEW_PERIOD_MS && (
+                  <div className="mt-3 flex justify-end">
                     <Link
-                    href={`/review?pId=${orderItem.productId}`}
-                    className="flex rounded-lg px-4 py-2 text-white  bg-primary">
-                      <NotebookPen className="mr-1" />
+                      href={`/review?pId=${orderItem.productId}`}
+                      className={`${PRIMARY_BUTTON} px-5`}
+                    >
+                      <NotebookPen aria-hidden="true" className="w-5 h-5" />
                       รีวิวสินค้า
                     </Link>
                   </div>
                 )}
-              </div>
+              </li>
             ))}
-          </div>
-          <div className="flex px-2 py-4  justify-end border-t">
-          <PDFDownloadLink document={<PrintReceipt user={user!} orderDatail={orderDetail} OrderItems={orderDetail.OrderItem!} payment={orderDetail.payment!} />} fileName="salary-slip.pdf">
-            <button className="flex rounded-lg px-4 py-2 text-white bg-gray-600">
-              <ReceiptText className="mr-1" />
-              ปลิ้นใบเสร็จ
-            </button>
-            </PDFDownloadLink>
-          </div>
-        </div>
+          </ul>
+        </section>
       ))}
     </div>
   );

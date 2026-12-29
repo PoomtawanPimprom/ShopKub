@@ -1,4 +1,3 @@
-import prisma from "@/lib/prisma/db";
 import {
   LayoutDashboard,
   PackagePlus,
@@ -6,82 +5,81 @@ import {
   Truck,
   Warehouse,
 } from "lucide-react";
-import { orderItemInterface } from "@/app/interface/orderItemInterface";
-
-import StoreSideBar from "../StoreSideBar";
+import Link from "next/link";
+import { OrderItemStatusId } from "@/lib/constants";
+import prisma from "@/lib/prisma/db";
 import { requireStoreOwnerPage } from "../requireStoreOwnerPage";
-import CardInfo from "./cardInfo";
+import StorePage from "../StorePage";
 
 export default async function ManageStorePage(props: {
-  params: Promise<{ id: number }>;
+  params: Promise<{ id: string }>;
 }) {
   const params = await props.params;
   const storeId = Number(params.id);
   await requireStoreOwnerPage(storeId);
 
-  const toShipItems = (await prisma.orderItem.findMany({
-    where: { storeId: storeId, orderItemStatusId: 2 },
-  })) as orderItemInterface[];
+  const toShipCount = await prisma.orderItem.count({
+    where: { storeId, orderItemStatusId: OrderItemStatusId.ToShip },
+  });
 
-  const count = toShipItems.length != 0 ? toShipItems.length : 0;
-  const statsBoxes = [
+  const links = [
     {
-      icon: <Truck className="w-8 h-8 text-red-500" />,
-      title: "สินค้าที่ต้องส่ง",
-      count: count,
-      bgColor:
-        "bg-red-50 dark:bg-zinc-800 hover:bg-red-200 dark:hover:bg-zinc-600 ",
-      href: `/store/manage/toShip/${storeId}`,
-    },
-
-    {
-      icon: <LayoutDashboard className="w-8 h-8 text-fuchsia-500" />,
+      icon: LayoutDashboard,
       title: "แดชบอร์ด",
-      bgColor:
-        "bg-fuchsia-50 dark:bg-zinc-800 hover:bg-fuchsia-200 dark:hover:bg-zinc-600 ",
+      description: "ยอดขาย สินค้าขายดี และของใกล้หมด",
       href: `/store/manage/dashboard/${storeId}`,
     },
     {
-      icon: <Warehouse className="w-8 h-8 text-teal-500" />,
-      title: "จัดการคลังสินค้า",
-      bgColor:
-        "bg-teal-50 dark:bg-zinc-800 hover:bg-teal-200 dark:hover:bg-zinc-600 ",
+      icon: Warehouse,
+      title: "คลังสินค้า",
+      description: "ดูจำนวนคงเหลือและแก้ไขสินค้า",
       href: `/store/manage/inventory/${storeId}`,
     },
     {
-      icon: <Settings className="w-8 h-8 text-emerald-500" />,
-      title: "แก้ไขรายละเอียดร้านค้า",
-      bgColor:
-        "bg-emerald-50 dark:bg-zinc-800 hover:bg-emerald-200 dark:hover:bg-zinc-600 ",
-      href: `/store/manage/edit/${storeId}`,
+      icon: PackagePlus,
+      title: "สร้างสินค้า",
+      description: "เพิ่มสินค้าใหม่เข้าร้าน",
+      href: `/store/manage/product/${storeId}/create`,
     },
     {
-      icon: <PackagePlus className="w-8 h-8 text-amber-500" />,
-      title: "สร้างสินค้า",
-      bgColor:
-        "bg-amber-50 dark:bg-zinc-800 hover:bg-amber-200 dark:hover:bg-zinc-600 ",
-      href: `/store/manage/product/create/${storeId}`,
+      icon: Settings,
+      title: "แก้ไขรายละเอียดร้านค้า",
+      description: "ชื่อร้าน คำอธิบาย และรูปร้าน",
+      href: `/store/manage/edit/${storeId}`,
     },
   ];
 
   return (
-    <div className="min-h-screen  relative flex">
-      <StoreSideBar storeId={storeId.toString()} />
-      <main className="flex-grow p-6  bg-gray-100 dark:bg-background">
-        <div className="bg-white dark:bg-black h-full  shadow-md rounded-lg p-6 mb-6">
-          <div className="text-black dark:text-white  bg-white dark:bg-zinc-900 shadow-md rounded-lg p-6 mb-6">
-            <h1 className="text-4xl font-semibold mb-4">
-              ยินดีต้อนรับสู่ Store Overview
-            </h1>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {statsBoxes.map((box, index) => (
-              <CardInfo box={box} key={index} />
-            ))}
-          </div>
-        </div>
-      </main>
-    </div>
+    <StorePage storeId={storeId} title="ภาพรวมร้านค้า">
+      <Link
+        href={`/store/manage/toShip/${storeId}`}
+        className="mt-4 flex items-center gap-4 rounded-lg bg-primary p-4 text-white hover:bg-primary/90 sm:p-6"
+      >
+        <Truck aria-hidden="true" className="h-8 w-8 shrink-0" />
+        <span className="text-xl font-bold">
+          {toShipCount > 0
+            ? `มีของต้องส่ง ${toShipCount} รายการ`
+            : "ไม่มีของที่ต้องส่ง"}
+        </span>
+      </Link>
+      <ul className="mt-4 grid gap-4 md:grid-cols-2">
+        {links.map(({ icon: Icon, title, description, href }) => (
+          <li key={href}>
+            <Link
+              href={href}
+              className="flex h-full items-center gap-4 rounded-lg border p-4 hover:border-primary dark:border-zinc-700 dark:hover:border-brand"
+            >
+              <Icon aria-hidden="true" className="h-7 w-7 shrink-0 text-brand" />
+              <span>
+                <span className="block text-lg font-semibold">{title}</span>
+                <span className="block text-gray-600 dark:text-gray-400">
+                  {description}
+                </span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </StorePage>
   );
 }

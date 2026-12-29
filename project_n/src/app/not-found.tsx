@@ -1,25 +1,16 @@
-import React from 'react';
-import { AlertTriangle } from 'lucide-react';
-import Link from 'next/link';
+import Link from "next/link";
+import { PRIMARY_BUTTON } from "./component/styles";
 
 const NotFound = () => {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-100 p-4">
-      <div className="text-center bg-white p-8 rounded-lg shadow-md max-w-md">
-        <div className="flex justify-center mb-6">
-          <AlertTriangle className="w-16 h-16 text-yellow-500" />
-        </div>
-        <h1 className="text-3xl font-bold text-gray-800 mb-4">ไม่พบหน้าที่คุณค้นหา</h1>
-        <p className="text-gray-600 mb-6">
-          ดูเหมือนว่าหน้านี้ไม่มีอยู่หรือถูกย้ายไปแล้ว กรุณาตรวจสอบ URL อีกครั้ง
-        </p>
-        <Link
-          href="/" 
-          className="inline-block bg-blue-500 text-white px-6 py-3 rounded-lg hover:bg-blue-600 transition-colors"
-        >
-          กลับสู่หน้าหลัก
-        </Link>
-      </div>
+    <div className="flex min-h-screen flex-col items-center justify-center gap-2 bg-gray-50 p-4 text-center dark:bg-background">
+      <h1 className="text-2xl font-bold sm:text-3xl">ไม่พบหน้านี้</h1>
+      <p className="text-gray-600 dark:text-gray-400">
+        หน้านี้อาจถูกลบหรือย้ายไปแล้ว ลองเช็กลิงก์อีกครั้ง
+      </p>
+      <Link href="/" className={`${PRIMARY_BUTTON} mt-4 px-5`}>
+        กลับหน้าแรก
+      </Link>
     </div>
   );
 };

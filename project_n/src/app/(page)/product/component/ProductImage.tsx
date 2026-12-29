@@ -1,95 +1,88 @@
 "use client";
-import { productInterface } from "@/app/interface/productInterface";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
+import { productInterface } from "@/app/interface/productInterface";
+import { cn } from "@/lib/utils";
 
 interface prop {
   product: productInterface;
 }
 
+const ARROW_BUTTON =
+  "absolute top-1/2 -translate-y-1/2 grid place-items-center w-11 h-11 rounded-full bg-white/90 text-gray-900 shadow hover:bg-white";
+
 export default function ProductImage({ product }: prop) {
   const [currentImage, setCurrentImage] = useState(0);
 
-  if (!product) return null;
-
-  const imageArray = Object.values(product.image!).filter(
+  const images = Object.values(product.image ?? {}).filter(
     (img): img is string => typeof img === "string" && img.length > 0
   );
 
-  if (imageArray.length === 0) return null;
-
-  const nextImage = () => {
-    setCurrentImage((prev) => (prev + 1) % imageArray.length);
-  };
-
-  const prevImage = () => {
-    setCurrentImage(
-      (prev) => (prev - 1 + imageArray.length) % imageArray.length
+  if (images.length === 0) {
+    return (
+      <div className="grid place-items-center aspect-[4/3] lg:aspect-[1.08] rounded-xl bg-gray-200 text-gray-600 dark:bg-zinc-800 dark:text-gray-400">
+        ยังไม่มีรูปสินค้า
+      </div>
     );
-  };
+  }
+
+  const move = (step: number) =>
+    setCurrentImage((currentImage + step + images.length) % images.length);
 
   return (
-    <div className="flex flex-col w-full gap-4">
-    {/* Main Image Container */}
-    <div className="relative w-full aspect-square max-w-xl mx-auto">
-      {/* Navigation Buttons */}
-      <div className="absolute inset-0 flex items-center justify-between px-2 sm:px-4 z-10">
-        <button
-          onClick={prevImage}
-          className="p-1 sm:p-2 rounded-full bg-white/80 hover:bg-white/90 shadow-lg transition-colors"
-          aria-label="Previous image"
-        >
-          <ChevronLeft className="w-4 h-4 sm:w-6 sm:h-6 dark:text-black" />
-        </button>
-        <button
-          onClick={nextImage}
-          className="p-1 sm:p-2 rounded-full bg-white/80 hover:bg-white/90 shadow-lg transition-colors"
-          aria-label="Next image"
-        >
-          <ChevronRight className="w-4 h-4 sm:w-6 sm:h-6 dark:text-black" />
-        </button>
-      </div>
-
-      {/* Main Image */}
-      <div className="relative w-full h-full">
+    <div className="min-w-0">
+      <div className="relative w-full aspect-[4/3] lg:aspect-[1.08] overflow-hidden rounded-xl bg-gray-200 dark:bg-zinc-800">
         <Image
-          src={imageArray[currentImage]}
-          alt={`${product.name} - Image ${currentImage + 1}`}
+          src={images[currentImage]}
+          alt={`${product.name} รูปที่ ${currentImage + 1}`}
           fill
-          className="rounded-lg object-cover"
-          sizes="(max-width: 640px) 100vw, (max-width: 1280px) 450px, 500px"
+          className="object-cover"
+          sizes="(max-width: 1024px) 100vw, 600px"
           priority
         />
+        {images.length > 1 && (
+          <>
+            <button
+              type="button"
+              onClick={() => move(-1)}
+              className={cn(ARROW_BUTTON, "left-3")}
+              aria-label="รูปก่อนหน้า"
+            >
+              <ChevronLeft className="w-6 h-6" />
+            </button>
+            <button
+              type="button"
+              onClick={() => move(1)}
+              className={cn(ARROW_BUTTON, "right-3")}
+              aria-label="รูปถัดไป"
+            >
+              <ChevronRight className="w-6 h-6" />
+            </button>
+          </>
+        )}
       </div>
-    </div>
 
-    {/* Thumbnail Navigation */}
-    <div className="flex gap-2 overflow-x-auto px-2 pb-2  scrollbar-hide">
-      <div className="flex gap-2 mx-auto item-start mt-1">
-        {imageArray.map((img, index) => (
-          <button
-            key={img}
-            onClick={() => setCurrentImage(index)}
-            className={`relative flex w-16 h-16 sm:w-20 sm:h-20 rounded-md overflow-hidden transition-all
-              ${
-                currentImage === index
-                  ? "ring-2 ring-blue-500"
-                  : "ring-1 ring-gray-200 hover:ring-blue-200"
-              }`}
-            aria-label={`View image ${index + 1}`}
-          >
-            <Image
-              src={img}
-              alt={`${product.name} thumbnail ${index + 1}`}
-              fill
-              className="object-cover"
-              sizes="(max-width: 640px) 64px, 80px"
-            />
-          </button>
-        ))}
-      </div>
+      {images.length > 1 && (
+        <div className="flex flex-wrap justify-center gap-2 mt-3">
+          {images.map((img, index) => (
+            <button
+              key={img}
+              type="button"
+              onClick={() => setCurrentImage(index)}
+              aria-label={`ดูรูปที่ ${index + 1}`}
+              aria-pressed={index === currentImage}
+              className={cn(
+                "relative w-14 h-14 sm:w-20 sm:h-20 rounded-lg overflow-hidden ring-1 ring-gray-300 hover:ring-primary dark:ring-zinc-600",
+                index === currentImage &&
+                  "ring-2 ring-primary dark:ring-brand"
+              )}
+            >
+              <Image src={img} alt="" fill className="object-cover" sizes="80px" />
+            </button>
+          ))}
+        </div>
+      )}
     </div>
-  </div>
   );
 }

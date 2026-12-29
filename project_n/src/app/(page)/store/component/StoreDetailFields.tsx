@@ -5,7 +5,6 @@ interface StoreDetailFieldsProps {
   name: string;
   description: string;
   error: FieldErrors | null;
-  labelClassName: string;
   onNameChange: (name: string) => void;
   onDescriptionChange: (description: string) => void;
 }
@@ -15,7 +14,6 @@ export default function StoreDetailFields({
   name,
   description,
   error,
-  labelClassName,
   onNameChange,
   onDescriptionChange,
 }: StoreDetailFieldsProps) {
@@ -26,11 +24,8 @@ export default function StoreDetailFields({
         name="name"
         value={name}
         onChange={(e) => onNameChange(e.target.value)}
-        label="ชื่อร้านค้าของคุณ"
-        labelClassName={labelClassName}
-        placeholder="ชื่อร้านค้า..."
-        type=""
-        inputClassName="w-full sm:w-96"
+        label="ชื่อร้าน"
+        type="text"
         error={error?.name}
       />
       <Input
@@ -38,11 +33,9 @@ export default function StoreDetailFields({
         name="description"
         value={description}
         onChange={(e) => onDescriptionChange(e.target.value)}
-        label="รายละเอียดร้าน"
-        labelClassName={labelClassName}
-        placeholder="รายละเอียดร้านค้า..."
+        label="คำอธิบายร้าน"
+        hint={`${description.length}/200 ตัวอักษร`}
         type="textarea"
-        inputClassName="w-full sm:w-96"
         error={error?.description}
       />
     </>

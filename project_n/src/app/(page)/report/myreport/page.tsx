@@ -1,5 +1,6 @@
 import { getServerSession } from "next-auth";
-import TabelAllReport from "../component/tabelAllReport";
+import { CARD, PAGE_BACKGROUND, PAGE_WIDTH } from "@/app/component/styles";
+import ReportList from "../component/ReportList";
 import { authOptions } from "@/lib/authOptions";
 import { redirect } from "next/navigation";
 import prisma from "@/lib/prisma/db";
@@ -22,17 +23,13 @@ export default async function MyReportPage() {
   })) as reportInterface[];
 
   return (
-    <>
-      <div className="flex flex-col w-full h-lvh items-center">
-        <div className=" h-full w-4/5 p-4">
-          <div className="mt-4  text-3xl font-bold">
-            <p className="ml-4">รายงานของฉัน</p>
-          </div>
-          <div className=" h-full w-full">
-            <TabelAllReport reportDataByUserID={reportDataByUserID} userId={userId} />
-          </div>
+    <div className={PAGE_BACKGROUND}>
+      <div className={`${PAGE_WIDTH} py-4 sm:py-8`}>
+        <div className={`${CARD} p-4 sm:p-6`}>
+          <h1 className="text-2xl font-bold sm:text-3xl">การรายงานของฉัน</h1>
+          <ReportList reports={reportDataByUserID} />
         </div>
       </div>
-    </>
+    </div>
   );
 }

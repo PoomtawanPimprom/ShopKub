@@ -59,7 +59,10 @@ export async function POST(request: NextRequest) {
         profile: DEFAULT_PROFILE_URL,
       },
     });
-    await sendWelcomeEmail(email);
+    // The account exists by now, so a mail that fails must not fail the sign-up.
+    await sendWelcomeEmail(email).catch((error) =>
+      console.error("Error sending the welcome email:", error)
+    );
 
     return NextResponse.json(
       { success: true, message: "สมัครสมาชิกสำเร็จ" },

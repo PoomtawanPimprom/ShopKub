@@ -61,6 +61,8 @@ function getLowStockProducts(storeId: number) {
       id: true,
       product: { select: { name: true } },
       quantity: true,
+      size: true,
+      color: true,
     },
   });
 }

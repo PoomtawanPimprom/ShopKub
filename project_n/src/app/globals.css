@@ -17,6 +17,8 @@
     /* คงสี primary เดิมไว้ */
     --primary: 142.1 31.2% 36.1%;
     --primary-foreground: 355.7 100% 97.3%;
+    /* สีเขียวสำหรับตัวหนังสือและโลโก้ */
+    --brand: 142.1 31.2% 36.1%;
     
     /* ปรับสีอื่นๆ */
     --secondary: 240 5.9% 90%;
@@ -52,6 +54,7 @@
     /* คงสี primary เดิมไว้ */
     --primary: 142.1 31.2% 36.1%;
     --primary-foreground: 144.9 80.4% 10%;
+    --brand: 137 33.3% 67.1%;
 
     /* ปรับสีอื่นๆให้เข้ากับ dark mode */
     --secondary: 240 5.9% 20%;
@@ -81,5 +84,14 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+  :focus-visible {
+    outline: 3px solid hsl(var(--brand));
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition-duration: 0.01ms !important;
+    }
   }
 }

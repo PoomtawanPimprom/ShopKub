@@ -22,9 +22,16 @@ export const POST = withErrorHandler(async (request) => {
     throw new Error("โปรดเลือกที่ต้องการจัดส่งสินค้า");
   }
 
-  const payment = await prisma.payment.create({
-    data: { paymentStatusId: PaymentStatusId.Unpaid, moneySlip },
-  });
+  // A new attempt reuses the order's payment: it may hold the reference of a
+  // slip that was already transferred (see holdPayment in checkPayment).
+  const payment = order.paymentId
+    ? await prisma.payment.update({
+        where: { id: order.paymentId, paymentStatusId: PaymentStatusId.Unpaid },
+        data: { moneySlip },
+      })
+    : await prisma.payment.create({
+        data: { paymentStatusId: PaymentStatusId.Unpaid, moneySlip },
+      });
   // Links the payment, so that checkPayment can only settle it for this order.
   await prisma.orderDetail.update({
     where: { id: order.id, orderStatusId: OrderStatusId.InProgress },

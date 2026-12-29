@@ -1,228 +1,127 @@
 "use client";
 import React, { useState } from "react";
-import { useSession } from "next-auth/react";
-import { Minus, Plus, ShoppingCart } from "lucide-react";
-import { Button } from "@/app/components/ui/button";
+import { ShoppingCart } from "lucide-react";
 import {
   Drawer,
-  DrawerClose,
   DrawerContent,
   DrawerDescription,
   DrawerFooter,
   DrawerHeader,
   DrawerTitle,
-  DrawerTrigger,
 } from "@/app/components/ui/drawer";
-import { useCart } from "@/app/context/cartContext";
-import { useToast } from "@/hooks/use-toast";
-import { generateKey } from "@/lib/utils";
+import { useAddToCart } from "@/hooks/use-add-to-cart";
+import { useVariant } from "@/hooks/use-variant";
+import { formatBaht } from "@/lib/format";
 import { inventoryInterface } from "../interface/inventoryInterface";
 import { productInterface } from "../interface/productInterface";
-import { createCart } from "../service/cart/service";
 import { getInventoriesByProductId } from "../service/inventory/service";
-import { getErrorMessage } from "./formErrors";
+import QuantityStepper from "./QuantityStepper";
+import VariantPicker from "./VariantPicker";
+import { OUTLINE_BUTTON, PRIMARY_BUTTON } from "./styles";
 
 interface AddToCartDrawerProps {
   product: productInterface;
 }
 
-/** Cart button that opens a drawer to pick size, color and quantity. */
+/** True when there is nothing to choose: no sizes, no colors, and some stock. */
+const hasSingleVariant = (inventories?: inventoryInterface[]) =>
+  !!inventories?.length &&
+  inventories.every((item) => !item.size && !item.color) &&
+  inventories.some((item) => Number(item.quantity) > 0);
+
+/**
+ * Cart button. It adds a product without sizes or colors right away, and opens
+ * a drawer to pick size, color and quantity for the others.
+ */
 export default function AddToCartDrawer({ product }: AddToCartDrawerProps) {
-  const { data: session } = useSession();
-  const { toast } = useToast();
-  const { fetchCartAll } = useCart();
-  const [quantity, setQuantity] = useState(1);
-  const [inventory, setInventory] = useState<inventoryInterface[]>([]);
-  const [filteredColors, setFilteredColors] = useState<string[]>([]); // เก็บสีที่กรองแล้ว
-  const [selectedSize, setSelectedSize] = useState<string>("");
-  const [selectedColor, setSelectedColor] = useState<string>("");
+  const { addToCart, isAdding } = useAddToCart();
+  const [isOpen, setIsOpen] = useState(false);
+  const [inventory, setInventory] = useState<inventoryInterface[] | null>(null);
+  const variant = useVariant(inventory ?? []);
 
-  const requiresSize = inventory.some((item) => item.size);
-  const requiresColor = inventory.some((item) => item.color);
-
-  function adjustQuantity(adjustment: number) {
-    setQuantity(Math.max(1, Math.min(100, quantity + adjustment)));
-  }
-
-  const handleColorChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const color = e.target.value;
-    setSelectedColor(color);
-  };
-
-  const onSubmitAddToCart = async () => {
-    // ตรวจสอบว่าต้องเลือก Size หรือไม่
-    if (requiresSize && !selectedSize) {
-      toast({
-        description: "กรุณาเลือกขนาดก่อนทำการเพิ่มลงตะกร้า",
-      });
+  const handleOpen = async () => {
+    if (hasSingleVariant(product.Inventory)) {
+      await addToCart({ productId: product.id, quantity: 1 });
       return;
     }
+    setIsOpen(true);
+    setInventory(await getInventoriesByProductId(product.id, ""));
+  };
 
-    // ตรวจสอบว่าต้องเลือก Color หรือไม่
-    if (requiresColor && !selectedColor) {
-      toast({
-        description: "กรุณาเลือกสีก่อนทำการเพิ่มลงตะกร้า",
-      });
+  const handleAdd = async () => {
+    if (!variant.isComplete) {
+      variant.warn();
       return;
     }
-
-    try {
-      if (!session?.user.id) throw new Error("โปรดทำการ log-in ก่อนกดเพิ่มตะกร้า");
-      await createCart({
-        userId: Number(session?.user.id),
-        productId: product.id,
-        color: selectedColor,
-        size: selectedSize,
-        quantity: quantity,
-      });
-      await fetchCartAll();
-      toast({
-        description: "เพิ่มสินค้าเข้าตะกร้าเรียบร้อยแล้ว",
-      });
-    } catch (error) {
-      console.error("Error adding product to cart:", error);
-      toast({
-        description: getErrorMessage(error),
-      });
-    }
+    const isAdded = await addToCart({
+      productId: product.id,
+      color: variant.color,
+      size: variant.size,
+      quantity: variant.quantity,
+    });
+    if (isAdded) setIsOpen(false);
   };
-
-  // ฟังก์ชันเรียกใช้เมื่อเลือก Size
-  const handleSizeChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const size = e.target.value;
-    setSelectedSize(size);
-
-    // กรองสีที่เกี่ยวข้องกับ Size ที่เลือก
-    setFilteredColors(
-      inventory.filter((item) => item.size === size).map((item) => item.color)
-    );
-  };
-
-  const fetchInventoryData = async () => {
-    const data = await getInventoriesByProductId(product.id, '');
-    setInventory(data);
-  }
 
   return (
-    <Drawer>
-      <DrawerTrigger asChild>
-        <button onClick={(e) => {
-          e.stopPropagation();
-          fetchInventoryData()
-        }} className="p-2 rounded-full bg-primary text-white hover:bg-primary/10 transition-colors" >
-          <ShoppingCart className="w-5 h-5 font-bold" />
-        </button>
-      </DrawerTrigger>
+    <>
+      <button
+        type="button"
+        aria-label={`ใส่ตะกร้า ${product.name}`}
+        disabled={isAdding}
+        onClick={handleOpen}
+        className="grid place-items-center w-11 h-11 shrink-0 rounded-full bg-primary text-white hover:bg-primary/90 transition-colors disabled:opacity-60"
+      >
+        <ShoppingCart className="w-5 h-5" />
+      </button>
 
-      <DrawerContent onClick={(e: React.MouseEvent<HTMLDivElement>) => e.stopPropagation()}>
-        <div className="mx-auto w-full max-w-sm">
-          <DrawerHeader>
-            <DrawerTitle>{product.name}</DrawerTitle>
-            <DrawerDescription>{product.description}</DrawerDescription>
-          </DrawerHeader>
+      <Drawer open={isOpen} onOpenChange={setIsOpen}>
+        <DrawerContent>
+          <div className="mx-auto w-full max-w-md max-h-[80vh] overflow-y-auto">
+            <DrawerHeader className="text-left">
+              <DrawerTitle className="text-xl leading-snug">
+                {product.name}
+              </DrawerTitle>
+              <DrawerDescription className="text-2xl font-bold text-brand">
+                {formatBaht(product.price)}
+              </DrawerDescription>
+            </DrawerHeader>
 
-          <div className="p-4 space-y-6">
-            {/* เงื่อนไข: ถ้ามีข้อมูล size หรือ color ค่อยแสดง UI */}
-            {inventory.length > 0 && (
-              <>
-                {/* Size Selection */}
-                {requiresSize && (
-                  <div className="max-w-sm mx-auto">
-                    <label htmlFor="size" className="block mb-2 text-sm font-medium text-gray-900 dark:text-white">
-                      เลือกขนาด
-                    </label>
-                    <select
-                      id="size"
-                      name="size"
-                      className="p-2.5 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
-                      value={selectedSize}
-                      onChange={handleSizeChange}
-                    >
-                      <option value="">กรุณาเลือกขนาด</option>
-                      {Array.from(new Set(inventory.map((item) => item.size))).map(
-                        (size) => (
-                          <option key={generateKey()} value={size?.toString()}>
-                            {size}
-                          </option>
-                        )
-                      )}
-                    </select>
-                  </div>
-                )}
-
-                {/* Color Selection */}
-                {requiresColor && (
-                  <div>
-                    <label htmlFor="color" className="block text-sm font-medium text-gray-700 mb-2">
-                      เลือกสี
-                    </label>
-                    <select
-                      id="color"
-                      name="color"
-                      className="p-2.5 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
-                      onChange={handleColorChange}
-                      disabled={requiresSize && !selectedSize} // ถ้ามี size ให้เลือกก่อน
-                    >
-                      <option value="">กรุณาเลือกสี</option>
-                      {filteredColors.length > 0
-                        ? filteredColors.map((color) => (
-                          <option key={generateKey()} value={color}>
-                            {color}
-                          </option>
-                        ))
-                        : inventory.map((item) => (
-                          <option key={generateKey()} value={item.color}>
-                            {item.color}
-                          </option>
-                        ))}
-                    </select>
-                  </div>
-                )}
-              </>
-            )}
-
-
-            {/* Quantity Selection */}
-            <div className="flex items-center justify-center space-x-2">
-              <Button onClick={() => adjustQuantity(-1)}
-                disabled={quantity <= 1}
-                variant="outline"
-                size="icon"
-                className="h-8 w-8 shrink-0 rounded-full"
-              >
-                <Minus />
-                <span className="sr-only">Decrease</span>
-              </Button>
-              <div className="flex-1 text-center">
-                <div className="text-7xl font-bold tracking-tighter">{quantity}</div>
-                <div className="text-[0.70rem] uppercase text-muted-foreground">
-                  จำนวน
-                </div>
+            <div className="px-4">
+              {inventory ? (
+                <VariantPicker variant={variant} />
+              ) : (
+                <p className="text-gray-600 dark:text-gray-400">กำลังโหลด</p>
+              )}
+              <div className="mt-4 flex items-center justify-between gap-4">
+                <span className="font-semibold">จำนวน</span>
+                <QuantityStepper
+                  quantity={variant.quantity}
+                  max={variant.maxQuantity}
+                  onChange={variant.setQuantity}
+                />
               </div>
-              <Button
-                onClick={() => adjustQuantity(1)}
-                variant="outline"
-                size="icon"
-                className="h-8 w-8 shrink-0 rounded-full"
-                disabled={quantity >= 100}
-              >
-                <Plus />
-                <span className="sr-only">Increase</span>
-              </Button>
             </div>
+
+            <DrawerFooter>
+              <button
+                type="button"
+                disabled={!inventory || variant.isSoldOut || isAdding}
+                onClick={handleAdd}
+                className={`${PRIMARY_BUTTON} min-h-[48px] text-lg`}
+              >
+                เพิ่มลงตะกร้า
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className={OUTLINE_BUTTON}
+              >
+                ปิด
+              </button>
+            </DrawerFooter>
           </div>
-
-          <DrawerFooter className="flex justify-between">
-            <DrawerClose asChild>
-
-              <Button onClick={onSubmitAddToCart}>เพิ่มเข้ารถเข็น</Button>
-            </DrawerClose>
-            <DrawerClose asChild>
-              <Button variant="outline">ยกเลิก</Button>
-            </DrawerClose>
-          </DrawerFooter>
-        </div>
-      </DrawerContent>
-    </Drawer>
+        </DrawerContent>
+      </Drawer>
+    </>
   );
 }

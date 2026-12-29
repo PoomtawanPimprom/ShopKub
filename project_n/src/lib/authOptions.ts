@@ -29,7 +29,7 @@ export const authOptions: NextAuthOptions = {
         const isValid =
           user && (await bcrypt.compare(credentials.password, user.password!));
         if (!isValid) {
-          throw new Error("Username หรือ password ไม่ถูกต้อง กรุณากรอกใหม่");
+          throw new Error("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง");
         }
 
         loginAttempts.reset(user.id);

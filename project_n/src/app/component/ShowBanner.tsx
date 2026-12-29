@@ -1,85 +1,95 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useState, useEffect } from "react";
+import Link from "next/link";
+import { useState } from "react";
+import { cn } from "@/lib/utils";
 
-type prop = {
-  // banners: string[]
-  banners: {
-    id: number;
-    title: string;
-    description: string;
-    color: string;
-  }[];
-};
+export interface Banner {
+  title: string;
+  description: string;
+  linkLabel: string;
+  href: string;
+  image?: string;
+}
 
-export default function ShowBanner({ banners }: prop) {
-  const [currentBanner, setCurrentBanner] = useState(0);
+const ARROW_BUTTON =
+  "hidden sm:grid place-items-center absolute top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/90 text-gray-900 hover:bg-white";
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentBanner((prev) => (prev + 1) % banners.length);
-    }, 5000);
-    return () => clearInterval(timer);
-  }, []);
+export default function ShowBanner({ banners }: { banners: Banner[] }) {
+  const [current, setCurrent] = useState(0);
+  const banner = banners[current];
 
-  const nextBanner = () => {
-    setCurrentBanner((prev) => (prev + 1) % banners.length);
-  };
+  const move = (step: number) =>
+    setCurrent((current + step + banners.length) % banners.length);
 
-  const prevBanner = () => {
-    setCurrentBanner((prev) => (prev - 1 + banners.length) % banners.length);
-  };
   return (
-    <div className="max-w-7xl mx-auto sm:mt-4  ">
-      <div className="relative overflow-hidden sm:rounded-lg">
-        <div className="relative h-96">
-          {banners.map((banner, index) => (
-            <div
-              key={banner.id}
-              className={`absolute w-full h-full transition-opacity duration-500 ${
-                index === currentBanner ? "opacity-100" : "opacity-0"
-              }`}
-            >
-              <div className={`w-full h-full ${banner.color} relative`}>
-                
-                <div className="absolute inset-0 flex flex-col justify-center items-center text-white text-center">
-                  <h2 className="text-4xl font-bold mb-4">{banner.title}</h2>
-                  <p className="text-xl">{banner.description}</p>
-                </div>
-              </div>
-            </div>
-          ))}
-
-          {/* Navigation Buttons */}
-          <button
-            onClick={prevBanner}
-            className="absolute left-4 top-1/2 transform -translate-y-1/2 bg-white/80 dark:text-black p-2 rounded-full hover:bg-white"
-          >
-            <ChevronLeft className=" w-6 h-6" />
-          </button>
-
-          <button
-            onClick={nextBanner}
-            className="absolute right-4 top-1/2 transform -translate-y-1/2 bg-white/80 dark:text-black p-2 rounded-full hover:bg-white"
-          >
-            <ChevronRight className="w-6 h-6" />
-          </button>
-
-          {/* Banner Indicators */}
-          <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 flex space-x-2">
-            {banners.map((_, index) => (
-              <button
-                key={index}
-                onClick={() => setCurrentBanner(index)}
-                className={`w-3 h-3 rounded-full ${
-                  index === currentBanner ? "bg-white" : "bg-white/50"
-                }`}
-              />
-            ))}
-          </div>
-        </div>
+    <section
+      aria-label="แบนเนอร์"
+      className="relative grid grid-cols-5 sm:grid-cols-2 h-52 sm:h-72 overflow-hidden rounded-lg bg-primary text-white"
+    >
+      <div
+        aria-live="polite"
+        className="col-span-3 sm:col-span-1 flex flex-col items-start justify-center pl-5 pr-3 sm:pl-20 pb-8 sm:pb-6"
+      >
+        <h2 className="text-2xl sm:text-4xl font-bold leading-snug">
+          {banner.title}
+        </h2>
+        <p className="mt-1 text-base sm:text-xl leading-snug">
+          {banner.description}
+        </p>
+        <Link
+          href={banner.href}
+          className="mt-3 sm:mt-5 inline-flex items-center min-h-[44px] px-4 sm:px-6 rounded-lg bg-white text-primary font-semibold hover:bg-gray-100"
+        >
+          {banner.linkLabel}
+        </Link>
       </div>
-    </div>
+      {banner.image && (
+        <img
+          key={banner.image}
+          src={banner.image}
+          alt=""
+          className="col-span-2 sm:col-span-1 w-full h-full min-h-0 object-cover"
+        />
+      )}
+
+      <button
+        type="button"
+        aria-label="แบนเนอร์ก่อนหน้า"
+        onClick={() => move(-1)}
+        className={cn(ARROW_BUTTON, "left-4")}
+      >
+        <ChevronLeft className="w-6 h-6" />
+      </button>
+      <button
+        type="button"
+        aria-label="แบนเนอร์ถัดไป"
+        onClick={() => move(1)}
+        className={cn(ARROW_BUTTON, "right-4")}
+      >
+        <ChevronRight className="w-6 h-6" />
+      </button>
+
+      <div className="absolute bottom-0 left-2 sm:left-[4.25rem] flex">
+        {banners.map(({ title }, index) => (
+          <button
+            key={title}
+            type="button"
+            aria-label={`แบนเนอร์ ${title}`}
+            aria-current={index === current}
+            onClick={() => setCurrent(index)}
+            className="grid place-items-center w-11 h-11"
+          >
+            <span
+              className={cn(
+                "w-3 h-3 rounded-full",
+                index === current ? "bg-white" : "bg-white/50"
+              )}
+            />
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }

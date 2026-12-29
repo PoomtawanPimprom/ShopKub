@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { Prisma, type OrderItem } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { withErrorHandler } from "@/lib/api/routeHandler";
 import {
   AddressStatusId,
@@ -12,6 +12,9 @@ import { getUnitPrice } from "@/lib/orderPrice";
 import prisma from "@/lib/prisma/db";
 import { getAmountDue, requireOpenOrder } from "../order";
 import { SlipError, verifySlip } from "../slip";
+import { deductStock, StockError } from "../stock";
+
+type OpenOrder = Awaited<ReturnType<typeof requireOpenOrder>>;
 
 const LOW_STOCK_THRESHOLD = 5;
 
@@ -33,18 +36,33 @@ function sendToShipAlert(storeEmail: string) {
   });
 }
 
+/** Runs `save`, which stores a slip's reference; a slip cannot be used twice. */
+async function claimSlip<T>(save: () => Promise<T>): Promise<T> {
+  try {
+    return await save();
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      throw new SlipError("สลิปนี้ถูกใช้ไปแล้ว");
+    }
+    throw error;
+  }
+}
+
 /**
- * Marks the payment and its order as paid by the slip and returns the order's
- * items. The slip's reference is unique, so a slip cannot pay twice.
+ * Marks the payment and its order as paid by the slip, deducts the stock and
+ * takes the products out of the cart: all of it, or nothing when it throws.
  */
-async function markOrderAsPaid(
-  order: Awaited<ReturnType<typeof requireOpenOrder>>,
+function settleOrder(
+  order: OpenOrder,
   paymentId: number,
   slipRef: string,
   userAddressId?: number
-): Promise<OrderItem[]> {
-  try {
-    return await prisma.$transaction(async (tx) => {
+) {
+  return claimSlip(() =>
+    prisma.$transaction(async (tx) => {
       // Matches nothing when the order changed after its amount was calculated,
       // or was paid by a simultaneous request.
       const { count } = await tx.orderDetail.updateMany({
@@ -60,6 +78,7 @@ async function markOrderAsPaid(
       if (count === 0) {
         throw new Error("รายการสั่งซื้อมีการเปลี่ยนแปลง กรุณาลองใหม่");
       }
+      // Before the stock, so that a used slip is never taken for a new transfer.
       await tx.payment.update({
         where: { id: paymentId },
         data: { paymentStatusId: PaymentStatusId.Paid, slipRef },
@@ -75,59 +94,85 @@ async function markOrderAsPaid(
           },
         });
       }
-      return tx.orderItem.findMany({ where: { orderDetailId: order.id } });
-    });
-  } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2002"
-    ) {
-      throw new SlipError("สลิปนี้ถูกใช้ไปแล้ว");
-    }
-    throw error;
-  }
+
+      const orderItems = await tx.orderItem.findMany({
+        where: { orderDetailId: order.id },
+      });
+      const stock = await deductStock(tx, orderItems);
+      // Purchased products no longer belong in the cart.
+      await tx.cartItem.deleteMany({
+        where: {
+          userId: order.userId,
+          productId: { in: orderItems.map((item) => item.productId) },
+        },
+      });
+      return { orderItems, stock };
+    })
+  );
 }
 
-/** Moves the ordered quantity from stock to the product's sales counter. */
-async function deductStock({ productId, size, color, quantity }: OrderItem) {
-  const inventoryKey = {
-    productID_size_color: {
-      productID: productId,
-      size: size || "",
-      color: color || "",
+/**
+ * The transfer is real but the stock is gone. The order stays unpaid and its
+ * payment keeps the slip's reference, so the money can be traced, the same slip
+ * can be sent again once there is stock, and no other order can use it.
+ */
+async function holdPayment(
+  order: OpenOrder,
+  paymentId: number,
+  slipRef: string,
+  shortage: string
+) {
+  const payment = await prisma.payment.findUnique({ where: { id: paymentId } });
+  if (payment?.slipRef !== slipRef) {
+    await claimSlip(() =>
+      prisma.payment.update({ where: { id: paymentId }, data: { slipRef } })
+    );
+    await sendAlerts([sendHeldPaymentAlerts(order, slipRef, shortage)]);
+  }
+  return NextResponse.json(
+    {
+      message: `ได้รับเงินโอนแล้ว แต่${shortage} คำสั่งซื้อเลขที่ ${order.id} ยังอยู่ ไม่ต้องโอนซ้ำ ส่งสลิปเดิมอีกครั้งในหน้านี้เมื่อมีสินค้า หรือติดต่อเราเพื่อขอเงินคืน`,
     },
-  };
-
-  const inventory = await prisma.inventory.findUnique({
-    where: inventoryKey,
-    include: { product: { select: { name: true } } },
-  });
-  if (!inventory) {
-    throw new Error(`ไม่พบสินค้ารหัส ${productId} ในสต็อก`);
-  }
-  if (inventory.quantity - quantity < 0) {
-    throw new Error(`${inventory.product.name} เหลือจำนวนไม่พอ!`);
-  }
-  if (inventory.quantity === 0) {
-    throw new Error(`${inventory.product.name} หมดแล้ว!`);
-  }
-
-  await prisma.inventory.update({
-    where: inventoryKey,
-    data: { quantity: { decrement: quantity } },
-  });
-  await prisma.product.update({
-    where: { id: productId },
-    data: { sales: { increment: quantity } },
-  });
-
-  const updatedInventory = await prisma.inventory.findUnique({
-    where: inventoryKey,
-  });
-  return updatedInventory?.quantity;
+    { status: 409 }
+  );
 }
 
-async function alertIfLowStock(productId: number, remaining?: number) {
+async function sendHeldPaymentAlerts(
+  order: OpenOrder,
+  slipRef: string,
+  shortage: string
+) {
+  const buyer = await prisma.user.findUnique({
+    where: { id: order.userId },
+    select: { email: true },
+  });
+  const details = `คำสั่งซื้อเลขที่ ${order.id}\nยอดเงิน ${getAmountDue(order)} บาท\nเลขอ้างอิงสลิป ${slipRef}\n${shortage}`;
+  // No other page lists unpaid orders.
+  const paymentUrl = `${process.env.NEXTAUTH_URL ?? ""}/payment/${order.id}`;
+  await sendAlerts([
+    sendMail({
+      from: process.env.EMAIL_USER,
+      to: buyer?.email,
+      subject: `ได้รับเงินโอนแล้ว แต่สินค้าไม่พอ (คำสั่งซื้อเลขที่ ${order.id})`,
+      text: `${details}\n\nไม่ต้องโอนซ้ำ ส่งสลิปเดิมอีกครั้งเมื่อมีสินค้าที่ ${paymentUrl} หรือตอบกลับอีเมลนี้เพื่อขอเงินคืน`,
+    }),
+    sendMail({
+      from: process.env.EMAIL_USER,
+      to: process.env.EMAIL_USER,
+      subject: `ต้องตรวจสอบ: รับเงินแล้วแต่สินค้าไม่พอ (คำสั่งซื้อเลขที่ ${order.id})`,
+      text: `${details}\n\nเติมสต็อกแล้วให้ผู้ซื้อส่งสลิปเดิมอีกครั้ง หรือคืนเงินให้ผู้ซื้อ ถ้าคืนเงินให้ยกเลิกคำสั่งซื้อก่อน เพื่อไม่ให้ใช้สลิปเดิมได้อีก`,
+    }),
+  ]);
+}
+
+/** Waits for the emails. The payment is already saved, so a failed one is only logged. */
+async function sendAlerts(alerts: Promise<unknown>[]) {
+  for (const result of await Promise.allSettled(alerts)) {
+    if (result.status === "rejected") console.error(result.reason);
+  }
+}
+
+async function alertIfLowStock(productId: number, remaining: number) {
   if (!remaining || remaining > LOW_STOCK_THRESHOLD) return;
 
   const product = await prisma.product.findUnique({
@@ -179,28 +224,26 @@ export const POST = withErrorHandler(async (request) => {
   const defaultAddress = await prisma.userAddress.findFirst({
     where: { userId, addressStatusId: AddressStatusId.Default },
   });
-  const orderItems = await markOrderAsPaid(
-    order,
-    paymentId,
-    transRef,
-    defaultAddress?.id
-  );
 
-  await Promise.all(
-    orderItems.map(async (orderItem) => {
-      const remaining = await deductStock(orderItem);
-      await alertIfLowStock(orderItem.productId, remaining);
-      await alertStoreToShip();
-    })
-  );
+  let settled;
+  try {
+    settled = await settleOrder(
+      order,
+      paymentId,
+      transRef,
+      defaultAddress?.id
+    );
+  } catch (error) {
+    if (!(error instanceof StockError)) throw error;
+    return holdPayment(order, paymentId, transRef, error.message);
+  }
 
-  // Purchased products no longer belong in the cart.
-  await prisma.cartItem.deleteMany({
-    where: {
-      userId,
-      productId: { in: orderItems.map((item) => item.productId) },
-    },
-  });
+  await sendAlerts([
+    ...settled.stock.map(({ productId, remaining }) =>
+      alertIfLowStock(productId, remaining)
+    ),
+    ...settled.orderItems.map(() => alertStoreToShip()),
+  ]);
 
   return NextResponse.json({ message: "ชำระเงินเสร็จสิ้น" }, { status: 200 });
 }, paymentErrorResponse);

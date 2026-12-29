@@ -1,34 +1,55 @@
 "use client";
-import React, { useEffect, useState } from "react";
-import { FaLongArrowAltRight } from "react-icons/fa";
+import React, { useEffect, useRef, useState } from "react";
+import { Store } from "lucide-react";
+import type { Session } from "next-auth";
+import { useSession } from "next-auth/react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
+  createCart,
   deleteCartById,
   getCartById,
   updateCartById,
 } from "@/app/service/cart/service";
-import { useToast } from "@/hooks/use-toast";
-import { cartItemInterface } from "@/app/interface/cartItemInterface";
 import { CreateOrder } from "@/app/service/(payment)/service";
-import type { Session } from "next-auth";
-import { useSession } from "next-auth/react";
-import { useRouter } from "next/navigation";
-import Loading from "@/app/loading";
-import { useCart } from "@/app/context/cartContext";
 import { getErrorMessage } from "@/app/component/formErrors";
-import CartItemRow from "./CartItemRow";
-
-const MAX_QUANTITY = 100;
-
-/** Quantity of a cart item after adding `delta`, kept between 0 and 100. */
-const getAdjustedQuantity = (cart: cartItemInterface, delta: number) =>
-  Math.max(0, Math.min((cart.quantity || 1) + delta, MAX_QUANTITY));
+import { LogoMark } from "@/app/component/Logo";
+import {
+  CARD,
+  PAGE_BACKGROUND,
+  PAGE_WIDTH,
+  PRIMARY_BUTTON,
+} from "@/app/component/styles";
+import { ToastAction } from "@/app/components/ui/toast";
+import { useCart } from "@/app/context/cartContext";
+import { cartItemInterface } from "@/app/interface/cartItemInterface";
+import Loading from "@/app/loading";
+import { useToast } from "@/hooks/use-toast";
+import { formatBaht } from "@/lib/format";
+import CartItemRow, { getStock, SoldOutItemRow } from "./CartItemRow";
 
 const getTotalPrice = (carts: cartItemInterface[]) =>
   carts.reduce(
-    (total, cart) =>
-      total + (cart.product?.price || 0) * (cart.quantity || 1),
+    (total, cart) => total + (cart.product?.price || 0) * cart.quantity,
     0
   );
+
+const countPieces = (carts: cartItemInterface[]) =>
+  carts.reduce((total, cart) => total + cart.quantity, 0);
+
+/** The cart items of each store, in the order they are in the cart. */
+function groupByStore(carts: cartItemInterface[]) {
+  const groups = new Map<number, cartItemInterface[]>();
+  carts.forEach((cart) => {
+    const storeId = cart.product?.storeID ?? 0;
+    groups.set(storeId, [...(groups.get(storeId) ?? []), cart]);
+  });
+  return Array.from(groups, ([storeId, items]) => ({
+    storeId,
+    storeName: items[0].product?.store?.name,
+    items,
+  }));
+}
 
 function Cart() {
   const router = useRouter();
@@ -51,65 +72,117 @@ function CartContent({ session }: { session: Session }) {
   const router = useRouter();
   const { fetchCartAll } = useCart();
   const { toast } = useToast();
-  const [item, setItem] = useState<cartItemInterface[]>([]);
-  const [selectedItems, setSelectedItems] = useState<number[]>([]);
+  const userId = Number(session.user.id);
+  const [items, setItems] = useState<cartItemInterface[] | null>(null);
+  // Everything that can be ordered is selected until the buyer unticks it.
+  const [unselectedIds, setUnselectedIds] = useState<number[]>([]);
+  const [isOrdering, setIsOrdering] = useState(false);
+  // Quantity changes are sent one after the other, so the last one is kept.
+  const pendingUpdate = useRef<Promise<unknown>>(Promise.resolve());
 
-  const handleQuantityChange = async (index: number, delta: number) => {
-    setItem((prevItems) =>
-      prevItems.map((cart, i) =>
-        i === index
-          ? { ...cart, quantity: getAdjustedQuantity(cart, delta) }
-          : cart
+  const fetchCartDatas = async () => {
+    setItems(await getCartById(userId));
+  };
+
+  useEffect(() => {
+    fetchCartDatas();
+  }, [userId]);
+
+  if (!items) return <Loading />;
+
+  const availableItems = items.filter((cart) => getStock(cart) > 0);
+  const soldOutItems = items.filter((cart) => getStock(cart) <= 0);
+  const selectedItems = availableItems.filter(
+    (cart) => !unselectedIds.includes(cart.id)
+  );
+  const isAllSelected = selectedItems.length === availableItems.length;
+  const isOverStock = selectedItems.some(
+    (cart) => cart.quantity > getStock(cart)
+  );
+
+  const handleQuantityChange = (cart: cartItemInterface, quantity: number) => {
+    setItems((current) =>
+      current!.map((other) =>
+        other.id === cart.id ? { ...other, quantity } : other
       )
     );
-    const updatedCart = item[index];
+    pendingUpdate.current = pendingUpdate.current.then(async () => {
+      try {
+        await updateCartById(cart.id, { ...cart, quantity });
+        fetchCartAll();
+      } catch (error) {
+        console.error("Failed to update cart:", error);
+        toast({ variant: "destructive", description: getErrorMessage(error) });
+        fetchCartDatas(); // back to the saved quantity
+      }
+    });
+  };
+
+  const toggleItem = (id: number) =>
+    setUnselectedIds((ids) =>
+      ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id]
+    );
+
+  const toggleAll = () =>
+    setUnselectedIds(isAllSelected ? availableItems.map(({ id }) => id) : []);
+
+  const refreshCart = () => Promise.all([fetchCartDatas(), fetchCartAll()]);
+
+  const restoreCartItem = async (cart: cartItemInterface) => {
     try {
-      await updateCartById(updatedCart.id, {
-        ...updatedCart,
-        quantity: getAdjustedQuantity(updatedCart, delta),
+      await createCart({
+        userId,
+        productId: cart.productId,
+        color: cart.color,
+        size: cart.size,
+        quantity: cart.quantity,
       });
     } catch (error) {
-      console.error("Failed to update cart:", error);
+      toast({ variant: "destructive", description: getErrorMessage(error) });
     }
+    await refreshCart();
   };
 
-  const handleCheckboxChange = (id: number) => {
-    setSelectedItems(
-      (prevSelected) =>
-        prevSelected.includes(id)
-          ? prevSelected.filter((itemId) => itemId !== id) // เอา id ออกถ้าอยู่ใน selected
-          : [...prevSelected, id] // add id เข้าไปถ้ายังไม่มี
-    );
+  const deleteCartItem = async (cart: cartItemInterface) => {
+    await pendingUpdate.current;
+    await deleteCartById(cart.id);
+    await refreshCart();
+    toast({
+      description: `ลบ${cart.product?.name}แล้ว`,
+      // A sold out product cannot be put back in the cart.
+      action:
+        getStock(cart) > 0 ? (
+          <ToastAction
+            altText="เอากลับ"
+            onClick={() => restoreCartItem(cart)}
+            className="h-11 text-base"
+          >
+            เอากลับ
+          </ToastAction>
+        ) : undefined,
+    });
   };
-
-  const selectedCartItems = item.filter((cart) =>
-    selectedItems.includes(cart.id)
-  );
 
   // Works when button is pressed
   const handleCheckout = async () => {
+    if (selectedItems.length === 0) return;
+    setIsOrdering(true);
     try {
-      if (selectedCartItems.length === 0) return;
-
-      // Payload for OrderItem
-      const orderItems = selectedCartItems.map((cart) => ({
-        productId: cart.productId,
-        storeId: cart.product?.storeID,
-        price: cart.product?.price,
-        quantity: cart.quantity || 1,
-        color: cart.color,
-        size: cart.size,
-      }));
-      const data = {
-        userId: Number(session?.user.id),
-        items: orderItems,
-      };
-
-      //create order
-      const res = await CreateOrder(data);
-
+      await pendingUpdate.current;
+      const res = await CreateOrder({
+        userId,
+        items: selectedItems.map((cart) => ({
+          productId: cart.productId,
+          storeId: cart.product?.storeID,
+          price: cart.product?.price,
+          quantity: cart.quantity,
+          color: cart.color,
+          size: cart.size,
+        })),
+      });
       router.push(`/payment/${res.orderDetailId}`);
     } catch (error) {
+      setIsOrdering(false);
       const message = getErrorMessage(error);
       if (message) {
         toast({
@@ -121,85 +194,118 @@ function CartContent({ session }: { session: Session }) {
     }
   };
 
-  const goToProduct = (id: string | number) => {
-    router.push(`/product/${id}`);
-  };
-
-  const deleteCartItem = async (id: number) => {
-    await deleteCartById(id);
-    fetchCartDatas();
-    fetchCartAll();
-  };
-
-  const fetchCartDatas = async () => {
-    if (!session?.user?.id) return; // ป้องกัน error
-    const res = await getCartById(Number(session.user.id));
-    setItem(res);
-  };
-
-  useEffect(() => {
-    if (session.user?.id) {
-      fetchCartDatas(); // เรียกใช้เมื่อ session พร้อมใช้งาน
-    }
-  }, [session]);
-
   return (
-    <section className="h-screen sm:py-16 lg:py-20">
-      <div className="mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-center">
-          <h1 className="dark:text-white text-2xl font-semibold text-gray-900">
-            รถเข็น
-          </h1>
-        </div>
-      </div>
+    <div className={PAGE_BACKGROUND}>
+      <div className={`${PAGE_WIDTH} py-4 sm:py-8`}>
+        <h1 className="text-2xl sm:text-3xl font-bold">ตะกร้าสินค้า</h1>
 
-      <div className="mx-auto mt-8 max-w-2xl md:mt-12">
-        <div className="dark:bg-zinc-800 dark:border-zinc-600 bg-white border-4 border-black">
-          <div className="px-4 py-6 sm:px-8 sm:py-10">
-            <div className="flow-root">
-              <ul className="-my-8 ">
-                {item.map((cart, index) => (
-                  <CartItemRow
-                    key={cart.id}
-                    cart={cart}
-                    selected={selectedItems.includes(cart.id)}
-                    onToggleSelect={() => handleCheckboxChange(cart.id)}
-                    onQuantityChange={(delta) =>
-                      handleQuantityChange(index, delta)
-                    }
-                    onOpenProduct={() => goToProduct(cart.product?.id!)}
-                    onDelete={() => deleteCartItem(cart.id)}
-                  />
-                ))}
-              </ul>
-            </div>
-
-            <div className="mt-6 flex items-center justify-between">
-              <p className="dark:text-white text-sm font-medium text-gray-900">
-                รวม
-              </p>
-              <p className="dark:text-white text-2xl font-semibold text-gray-900">
-                <span className="dark:text-gray-300 text-xs font-normal text-gray-400">
-                  ฿
-                </span>
-                {getTotalPrice(selectedCartItems).toFixed(2)}
-              </p>
-            </div>
-
-            <div className="mt-6 text-center">
-              <button
-                onClick={handleCheckout}
-                type="button"
-                className="group inline-flex w-full items-center justify-center rounded-md bg-gray-900 dark:bg-zinc-700 px-6 py-4 text-lg font-semibold text-white transition-all duration-200 ease-in-out focus:shadow hover:bg-gray-800 dark:hover:bg-zinc-600"
-              >
-                ชำระเงิน
-                <FaLongArrowAltRight className="group-hover:ml-8 ml-4 h-6 w-6 transition-all" />
-              </button>
-            </div>
+        {items.length === 0 ? (
+          <div
+            className={`${CARD} mt-4 py-14 px-4 grid justify-items-center text-center`}
+          >
+            <LogoMark />
+            <p className="text-xl font-semibold mt-4">ยังไม่มีสินค้าในตะกร้า</p>
+            <Link href="/" className={`${PRIMARY_BUTTON} px-6 mt-4`}>
+              เลือกดูสินค้า
+            </Link>
           </div>
-        </div>
+        ) : (
+          <div className="grid lg:grid-cols-3 gap-4 sm:gap-6 mt-4 items-start">
+            <div className="lg:col-span-2 min-w-0 grid gap-4">
+              {availableItems.length > 0 && (
+                <div className={CARD}>
+                  <label className="flex items-center gap-3 px-4 sm:px-6 min-h-[56px] border-b dark:border-zinc-700 font-semibold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      className="w-5 h-5 accent-primary"
+                      checked={isAllSelected}
+                      onChange={toggleAll}
+                    />
+                    เลือกทั้งหมด {availableItems.length} รายการ
+                  </label>
+                  {groupByStore(availableItems).map((group) => (
+                    <section
+                      key={group.storeId}
+                      className="px-4 sm:px-6 pt-4 pb-2 border-b last:border-b-0 dark:border-zinc-700"
+                    >
+                      <h2 className="font-semibold">
+                        <Link
+                          href={`/store/${group.storeId}`}
+                          className="inline-flex items-center gap-2 hover:underline underline-offset-4"
+                        >
+                          <Store aria-hidden="true" className="w-5 h-5 shrink-0" />
+                          {group.storeName}
+                        </Link>
+                      </h2>
+                      <ul>
+                        {group.items.map((cart) => (
+                          <CartItemRow
+                            key={cart.id}
+                            cart={cart}
+                            selected={!unselectedIds.includes(cart.id)}
+                            onToggleSelect={() => toggleItem(cart.id)}
+                            onQuantityChange={(quantity) =>
+                              handleQuantityChange(cart, quantity)
+                            }
+                            onDelete={() => deleteCartItem(cart)}
+                          />
+                        ))}
+                      </ul>
+                    </section>
+                  ))}
+                </div>
+              )}
+
+              {soldOutItems.length > 0 && (
+                <section className={`${CARD} px-4 sm:px-6 pt-4 pb-2`}>
+                  <h2 className="font-semibold">สั่งไม่ได้ตอนนี้</h2>
+                  <ul>
+                    {soldOutItems.map((cart) => (
+                      <SoldOutItemRow
+                        key={cart.id}
+                        cart={cart}
+                        onDelete={() => deleteCartItem(cart)}
+                      />
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </div>
+
+            <aside
+              className={`${CARD} p-4 sm:p-6 sticky bottom-0 lg:bottom-auto lg:top-6 -mx-4 sm:mx-0 rounded-none sm:rounded-xl shadow-[0_-4px_12px_rgba(0,0,0,.06)] lg:shadow-none`}
+            >
+              <h2 className="hidden sm:block text-xl font-bold mb-3">
+                สรุปรายการ
+              </h2>
+              <div className="flex justify-between items-baseline gap-4">
+                <span>สินค้า {countPieces(selectedItems)} ชิ้น</span>
+                <span className="text-2xl font-bold tabular-nums">
+                  {formatBaht(getTotalPrice(selectedItems))}
+                </span>
+              </div>
+              <p className="text-sm mt-1 text-gray-600 dark:text-gray-400">
+                ค่าส่งและส่วนลดคิดในหน้าถัดไป
+              </p>
+              <button
+                type="button"
+                onClick={handleCheckout}
+                disabled={
+                  selectedItems.length === 0 || isOverStock || isOrdering
+                }
+                className={`${PRIMARY_BUTTON} w-full min-h-[52px] text-lg mt-3 sm:mt-4`}
+              >
+                {selectedItems.length === 0
+                  ? "เลือกสินค้าก่อน"
+                  : isOverStock
+                  ? "ลดจำนวนสินค้าก่อน"
+                  : "ชำระเงิน"}
+              </button>
+            </aside>
+          </div>
+        )}
       </div>
-    </section>
+    </div>
   );
 }
 

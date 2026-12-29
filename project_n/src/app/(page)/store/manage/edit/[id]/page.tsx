@@ -1,5 +1,6 @@
 "use client";
 
+import { PRIMARY_BUTTON } from "@/app/component/styles";
 import Form from "@/app/component/Form";
 import {
   FieldErrors,
@@ -11,7 +12,6 @@ import { getStoreByID, updateStoreById } from "@/app/service/store/service";
 import { useToast } from "@/hooks/use-toast";
 import { genarateImageName } from "@/lib/firebase/firebase";
 import { StoreSchema, validateWithZod } from "@/lib/zod/Schema";
-import Image from "next/image";
 import { useEffect, useState, use } from "react";
 import StoreDetailFields from "../../../component/StoreDetailFields";
 import StoreImageField from "../../../component/StoreImageField";
@@ -21,11 +21,9 @@ import {
   uploadStoreImages,
 } from "../../../component/storeImageStorage";
 import { useStoreImages } from "../../../component/useStoreImages";
-import StoreSideBar from "../../StoreSideBar";
+import StorePage from "../../StorePage";
 
 type FileName = string | null | undefined;
-
-const UPLOAD_CLASS_NAME = "dark:hover:bg-zinc-800 dark:bg-zinc-700";
 
 const UpdateStorePage = (props: { params: Promise<{ id: number }> }) => {
   const params = use(props.params);
@@ -82,7 +80,8 @@ const UpdateStorePage = (props: { params: Promise<{ id: number }> }) => {
       validateWithZod(StoreSchema, data);
       await updateStoreById(storeID, data);
       toast({
-        description: "บันทึกข้อมูลสำเร็จ",
+        variant: "success",
+        description: "บันทึกข้อมูลร้านแล้ว",
       });
     } catch (error) {
       const message = getErrorMessage(error);
@@ -117,88 +116,34 @@ const UpdateStorePage = (props: { params: Promise<{ id: number }> }) => {
   }, []);
 
   return (
-    <div className="min-h-screen relative  flex">
-      <StoreSideBar storeId={storeID.toString()} />
-      <div className="w-full border p-4">
-        <div className="flex flex-col w-full border p-4 rounded-lg bg-white  dark:bg-black dark:border-gray-600 dark:border-x">
-          <div className="p-2">
-            <div className="text-3xl font-bold">แก้ไขข้อมูล</div>
-          </div>
-          <div>
-            <Form onSubmit={handleSubmit}>
-              <div className="body h-full  px-4 pb-4">
-                <div className="flex flex-col space-y-2">
-                  <StoreDetailFields
-                    name={name}
-                    description={description}
-                    error={error}
-                    labelClassName="text-lg"
-                    onNameChange={setName}
-                    onDescriptionChange={setDescription}
-                  />
-
-                  <StoreImageField
-                    name="logo"
-                    heading={
-                      <p className="text-lg font-bold mb-1">
-                        รูปโลโก้ร้านค้าของคุณ
-                      </p>
-                    }
-                    hint="SVG, PNG, JPG or GIF (MAX. 120x120px)"
-                    image={logo}
-                    required
-                    uploadClassName={UPLOAD_CLASS_NAME}
-                    previewClassName="w-[400px] h-[400px]"
-                    renderPreview={(src) => (
-                      <Image
-                        src={src}
-                        fill
-                        priority
-                        alt="Logo preview"
-                        className="object-cover   rounded-lg w-[400px] h-[400px]"
-                      />
-                    )}
-                  />
-
-                  <StoreImageField
-                    name="background"
-                    heading={
-                      <p className=" sm:text-lg font-bold mb-1 ">
-                        รูปพื้นหลังร้านค้าของคุณ
-                      </p>
-                    }
-                    hint="SVG, PNG, JPG or GIF"
-                    image={background}
-                    required
-                    uploadClassName={UPLOAD_CLASS_NAME}
-                    renderPreview={(src) => (
-                      <Image
-                        priority
-                        src={src}
-                        width={400}
-                        height={400}
-                        alt="Background preview"
-                        className="rounded-lg w-[400px] h-[400px]"
-                      />
-                    )}
-                  />
-
-                  <div className="flex justify-end">
-                    <button
-                      disabled={uploading}
-                      type="submit"
-                      className="bg-primary px-6 py-3 font-semibold text-white duration-200 rounded-xl"
-                    >
-                      {uploading ? "กำลังแก้ไข..." : "แก้ไข"}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </Form>
-          </div>
-        </div>
-      </div>
-    </div>
+    <StorePage storeId={storeID} title="แก้ไขรายละเอียดร้านค้า">
+      <Form onSubmit={handleSubmit} className="mt-4 max-w-xl space-y-4">
+        <StoreDetailFields
+          name={name}
+          description={description}
+          error={error}
+          onNameChange={setName}
+          onDescriptionChange={setDescription}
+        />
+        <StoreImageField
+          label="โลโก้ร้าน"
+          image={logo}
+          className="h-44 w-44"
+        />
+        <StoreImageField
+          label="รูปหน้าปกร้าน"
+          image={background}
+          className="aspect-[2/1] w-full"
+        />
+        <button
+          type="submit"
+          disabled={uploading}
+          className={`${PRIMARY_BUTTON} w-full px-5 sm:w-auto`}
+        >
+          {uploading ? "กำลังบันทึก..." : "บันทึก"}
+        </button>
+      </Form>
+    </StorePage>
   );
 };
 

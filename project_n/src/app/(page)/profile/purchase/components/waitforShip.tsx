@@ -1,51 +1,49 @@
 "use client";
 
-import { getUnitPrice } from "@/lib/orderPrice";
+import { Store } from "lucide-react";
+import { useState } from "react";
+import { OUTLINE_BUTTON } from "@/app/component/styles";
 import { orderItemInterface } from "@/app/interface/orderItemInterface";
-import { GetAllOrderItemsWaitToShip } from "@/app/service/orderItem/service";
-import { useSession } from "next-auth/react";
-import  { useEffect, useState } from "react";
-import { ReportShippinpAction } from "../action/waitForShip-action";
 import { useToast } from "@/hooks/use-toast";
-import OrderItemCard_waitforship, { WaitForShipProduct } from "./OrderItemCard_waitforship";
+import { ReportShippinpAction } from "../action/waitForShip-action";
+import OrderItemCard from "./OrderItemCard";
+import { EmptyOrders, ORDER_BOX } from "./OrderList";
 
-export default function WaitforShip() {
+/** The items of each store, in the order they came in. */
+function groupByStore(orderItems: orderItemInterface[]) {
+  const groups = new Map<number, orderItemInterface[]>();
+  orderItems.forEach((item) => {
+    const storeId = item.product!.storeID;
+    groups.set(storeId, [...(groups.get(storeId) ?? []), item]);
+  });
+  return Array.from(groups, ([storeId, items]) => ({
+    storeId,
+    storeName: items[0].product!.store!.name,
+    items,
+  }));
+}
+
+export default function WaitforShip({
+  orderItems,
+}: {
+  orderItems: orderItemInterface[];
+}) {
   const { toast } = useToast();
-  const { data: session } = useSession();
   const [loading, setLoading] = useState(false);
-  const [OrderItemsWaitToShip, setOrderItemsWaitToShip] = useState<
-    orderItemInterface[]
-  >([]);
 
-  // Fetch data from the API
-  const fetchData = async () => {
-    const data = await GetAllOrderItemsWaitToShip(Number(session?.user.id));
-    setOrderItemsWaitToShip(data);
-  };
-
-  // Handle submit for reporting shipping
-  const handleSubmit = async (orderItemId: number) => {
-    const formData = new FormData();
-    formData.append("orderItemId", String(orderItemId));
-
-    const result = await ReportShippinpAction(undefined, formData);
-    if (result?.message) {
-      toast({
-        title: "แจ้งเตือน",
-        description: result.message,
-      });
-    }
-  };
-
-  // Handle the click event of the button
-  const handleButtonClick = async (orderItemId: number) => {
+  // Tells the store that the product has not arrived.
+  const handleReport = async (orderItemId: number) => {
     try {
       setLoading(true);
-      await handleSubmit(orderItemId);
+      const formData = new FormData();
+      formData.append("orderItemId", String(orderItemId));
+      const result = await ReportShippinpAction(undefined, formData);
+      if (result?.message) {
+        toast({ description: result.message });
+      }
     } catch (error) {
       toast({
-        title: "เกิดข้อผิดพลาด",
-        description: "ไม่สามารถแจ้งร้านค้าได้ กรุณาลองใหม่",
+        description: "แจ้งร้านไม่สำเร็จ ลองอีกครั้ง",
         variant: "destructive",
       });
     } finally {
@@ -53,74 +51,36 @@ export default function WaitforShip() {
     }
   };
 
-  // Fetch data when session is available
-  useEffect(() => {
-    if (session?.user.id) {
-      fetchData();
-    }
-  }, [session]);
-
-  type groupByStoreType = {
-    name: string;
-    product: WaitForShipProduct[];
-  };
-
-  const groupedByStore = OrderItemsWaitToShip.reduce<groupByStoreType[]>(
-    (acc, item) => {
-      const storeName = item.product!.store!.name;
-
-      const productWithTotal = {
-        ...item.product!,
-        orderItemId: item.id,
-        price: getUnitPrice(item),
-        total: item.quantity * getUnitPrice(item),
-        quantity: item.quantity,
-        color: item.color,
-        size: item.size,
-        updatedAt: item.updatedAt,
-        orderItemStatusId: item.orderItemStatusId,
-      };
-      const existingStore = acc.find((store) => store.name === storeName);
-      if (existingStore) {
-        existingStore.product.push(productWithTotal);
-      } else {
-        acc.push({
-          name: storeName,
-          product: [productWithTotal],
-        });
-      }
-
-      return acc;
-    },
-    []
-  );
+  if (orderItems.length === 0) {
+    return <EmptyOrders>ไม่มีของที่รอจัดส่ง</EmptyOrders>;
+  }
 
   return (
-    <div className="max-w-7xl mx-auto p-4 hover:shadow-lg  rounded-lg">
-      {groupedByStore.map((store, index) => (
-        <div
-          className="flex flex-col space-y-2 border p-4 rounded-lg dark:bg-zinc-900"
-          key={index}
-        >
-          <p className="font-bold text-2xl mb-2">{store.name}</p>
-          {store.product.map((item, index) => (
-            <div key={`${item.name} + ${index}`}>
-              <OrderItemCard_waitforship product={item} />
-              <div className="flex justify-end">
-                <button
-                  onClick={() => handleButtonClick(item.orderItemId)}
-                  disabled={loading}
-                  type="button"
-                  className={`px-6 py-2 bg-primary text-white rounded-lg ${
-                    loading ? "opacity-10" : ""
-                  }`}
-                >
-                  ยังไม่ได้รับสินค้า
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
+    <div className="grid gap-4">
+      {groupByStore(orderItems).map((store) => (
+        <section className={ORDER_BOX} key={store.storeId}>
+          <h2 className="flex items-center gap-2 font-semibold">
+            <Store aria-hidden="true" className="w-5 h-5 shrink-0" />
+            {store.storeName}
+          </h2>
+          <ul className="divide-y dark:divide-zinc-700">
+            {store.items.map((item) => (
+              <li key={item.id} className="py-4 last:pb-0">
+                <OrderItemCard orderItem={item} />
+                <div className="mt-3 flex justify-end">
+                  <button
+                    onClick={() => handleReport(item.id)}
+                    disabled={loading}
+                    type="button"
+                    className={`${OUTLINE_BUTTON} px-4`}
+                  >
+                    แจ้งร้านว่ายังไม่ได้ของ
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
       ))}
     </div>
   );

@@ -9,20 +9,29 @@ import {
   DialogTrigger,
 } from "@/app/components/ui/dialog";
 import { FieldErrors, getFieldErrors } from "@/app/component/formErrors";
+import { PRIMARY_BUTTON } from "@/app/component/styles";
 import { userAddressInterface } from "@/app/interface/userAddressInterface";
 import { createAddress } from "@/app/service/address/service";
 import { cn } from "@/lib/utils";
 import { userAddressSchema, validateWithZod } from "@/lib/zod/Schema";
-import AddressForm, { NORMAL_ADDRESS_STATUS_ID } from "./AddressForm";
+import AddressForm, {
+  DEFAULT_ADDRESS_STATUS_ID,
+  NORMAL_ADDRESS_STATUS_ID,
+} from "./AddressForm";
 import { useThaiAddress } from "./useThaiAddress";
 
 interface CreateAddressDialogProps {
   classNameButton?: string;
+  /** Starts with "set as default" ticked. */
+  isDefault?: boolean;
   onAddressCreated: () => void;
   userId: number;
 }
 
-const createEmptyAddress = (userId: number): userAddressInterface => ({
+const createEmptyAddress = (
+  userId: number,
+  isDefault: boolean
+): userAddressInterface => ({
   id: 0,
   fullName: "",
   houseNo: "",
@@ -33,17 +42,20 @@ const createEmptyAddress = (userId: number): userAddressInterface => ({
   postalCode: "",
   mobile: "",
   userId,
-  addressStatusId: NORMAL_ADDRESS_STATUS_ID,
+  addressStatusId: isDefault
+    ? DEFAULT_ADDRESS_STATUS_ID
+    : NORMAL_ADDRESS_STATUS_ID,
 });
 
 export function CreateAddressDialog({
   onAddressCreated,
   userId,
   classNameButton,
+  isDefault = false,
 }: CreateAddressDialogProps) {
   const router = useRouter();
   const [addressData, setAddressData] = useState(() =>
-    createEmptyAddress(userId)
+    createEmptyAddress(userId, isDefault)
   );
   const [error, setError] = useState<FieldErrors | null>(null);
   const [loading, setLoading] = useState(false);
@@ -58,7 +70,7 @@ export function CreateAddressDialog({
   });
 
   const resetForm = () => {
-    setAddressData(createEmptyAddress(userId));
+    setAddressData(createEmptyAddress(userId, isDefault));
     location.clearSelection();
   };
 
@@ -102,7 +114,8 @@ export function CreateAddressDialog({
         <button
           onClick={resetForm}
           className={cn(
-            "w-full sm:w-auto px-4 py-2 text-white bg-gray-600 rounded-lg shadow-md hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2",
+            PRIMARY_BUTTON,
+            "w-full sm:w-auto px-5",
             classNameButton
           )}
         >

@@ -6,13 +6,16 @@ import {
   getErrorMessage,
   getFieldErrors,
 } from "@/app/component/formErrors";
-import SubmitButtton from "@/app/component/SubmitButtton";
+import {
+  CARD,
+  PAGE_BACKGROUND,
+  PRIMARY_BUTTON,
+} from "@/app/component/styles";
 import { CreateStore } from "@/app/service/store/service";
 import { useToast } from "@/hooks/use-toast";
 import { genarateImageName } from "@/lib/firebase/firebase";
 import { StoreSchema, validateWithZod } from "@/lib/zod/Schema";
 import { signOut, useSession } from "next-auth/react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 import StoreDetailFields from "../component/StoreDetailFields";
@@ -39,11 +42,11 @@ export default function CreateStorePage() {
     e.preventDefault();
 
     if (!logo.file) {
-      setErrorLogo("กรุณาอัปโหลดรูปโลโก้ร้านค้าของคุณ");
+      setErrorLogo("เลือกรูปโลโก้ร้าน");
       return;
     }
     if (!background.file) {
-      setErrorBg("กรุณาอัปโหลดรูปพื้นหลังร้านค้าของคุณ");
+      setErrorBg("เลือกรูปหน้าปกร้าน");
       return;
     }
 
@@ -74,7 +77,7 @@ export default function CreateStorePage() {
 
       toast({
         variant: "success",
-        description: "สร้างร้านค้าสำเร็จ",
+        description: "สร้างร้านค้าแล้ว เข้าสู่ระบบอีกครั้งเพื่อเริ่มขาย",
       });
       signOut();
       router.push("/login");
@@ -106,73 +109,44 @@ export default function CreateStorePage() {
   }, [background.file]);
 
   return (
-    <div className="flex px-4">
-      <div className="flex flex-col h-full w-full max-w-[1200px] mt-4 p-4 mx-auto border rounded-lg">
-        <h1 className="text-3xl sm:text-5xl  font-bold mb-4">สร้างร้านค้าของคุณ!</h1>
-        <Form onSubmit={handleSubmit} className="space-y-6">
-          <div className="space-y-4">
+    <div className={PAGE_BACKGROUND}>
+      <div className="mx-auto w-full max-w-2xl px-4 py-4 sm:py-8">
+        <div className={`${CARD} p-4 sm:p-6`}>
+          <h1 className="text-2xl font-bold sm:text-3xl">สร้างร้านค้า</h1>
+          <p className="mt-1 text-gray-600 dark:text-gray-400">
+            สร้างเสร็จแล้วต้องเข้าสู่ระบบใหม่หนึ่งครั้ง
+          </p>
+          <Form onSubmit={handleSubmit} className="mt-4 space-y-4">
             <StoreDetailFields
               name={name}
               description={description}
               error={error}
-              labelClassName="font-medium sm:font-bold"
               onNameChange={setName}
               onDescriptionChange={setDescription}
             />
-
             <StoreImageField
-              name="logo"
-              heading={
-                <div className="flex text-xl font-medium sm:font-bold">
-                  <p className=" mb-2">รูปโลโก้ร้านค้าของคุณ</p>
-                  <span className="text-red-500 ml-1">*</span>
-                </div>
-              }
-              hint="SVG, PNG, JPG or GIF (MAX. 120x120px)"
+              label="โลโก้ร้าน"
               image={logo}
+              required
               error={errorLogo}
-              renderPreview={(src) => (
-                <Image
-                  src={src}
-                  width={400}
-                  height={400}
-                  alt="Logo preview"
-                  className="object-cover   rounded-lg w-[400px] h-[400px]"
-                />
-              )}
+              className="h-44 w-44"
             />
-
             <StoreImageField
-              name="background"
-              heading={
-                <div className="flex text-xl font-medium sm:font-bold">
-                  <p className="">รูปพื้นหลังร้านค้าของคุณ</p>
-                  <span className="text-red-500 ml-1">*</span>
-                </div>
-              }
-              hint="SVG, PNG, JPG or GIF"
+              label="รูปหน้าปกร้าน"
               image={background}
+              required
               error={errorBg}
-              renderPreview={(src) => (
-                <Image
-                  src={src}
-                  width={400}
-                  height={400}
-                  alt="Background preview"
-                  className="object-cover   rounded-lg w-[400px] h-[400px]"
-                />
-              )}
+              className="aspect-[2/1] w-full"
             />
-          </div>
-
-          <div className="flex justify-end gap-4">
-            <SubmitButtton
-              label="สร้าง"
-              labelUploading="กำลังสร้าง..."
+            <button
+              type="submit"
               disabled={uploading}
-            />
-          </div>
-        </Form>
+              className={`${PRIMARY_BUTTON} w-full px-5 sm:w-auto`}
+            >
+              {uploading ? "กำลังสร้าง..." : "สร้างร้านค้า"}
+            </button>
+          </Form>
+        </div>
       </div>
     </div>
   );

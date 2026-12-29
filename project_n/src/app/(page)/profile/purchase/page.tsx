@@ -1,79 +1,138 @@
 "use client";
 import React, { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
-import { getUserById } from "@/app/service/profile/service";
+import {
+  CARD,
+  PAGE_BACKGROUND,
+  SIDE_MENU_PAGE,
+} from "@/app/component/styles";
+import { orderDetailInterface } from "@/app/interface/orderDetailInterface";
+import { orderItemInterface } from "@/app/interface/orderItemInterface";
 import { userInterface } from "@/app/interface/userInterface";
-
-import MenuLeft from "../menuleft";
+import {
+  GetAllOrderItemsCancel,
+  GetAllOrderItemsComplete,
+  GetAllOrderItemsWaitToShip,
+} from "@/app/service/orderItem/service";
+import { getUserById } from "@/app/service/profile/service";
+import { cn } from "@/lib/utils";
 import { createEmptyUser } from "../emptyUser";
-import Complete from "./components/complete";
+import MenuLeft from "../menuleft";
 import Cancelled from "./components/cancelled";
+import Complete from "./components/complete";
 import WaitforShip from "./components/waitforShip";
+
+interface Orders {
+  toShip: orderItemInterface[];
+  complete: orderDetailInterface[];
+  cancelled: orderDetailInterface[];
+}
+
+type TabId = keyof Orders;
+
+const countItems = (orders: orderDetailInterface[]) =>
+  orders.reduce((sum, order) => sum + (order.OrderItem?.length ?? 0), 0);
 
 export default function MyPurchase() {
   const { data: session } = useSession();
-  const [activeTab, setActiveTab] = useState("WAIT_FOR_SHIP");
+  const userId = Number(session?.user.id);
+  const [activeTab, setActiveTab] = useState<TabId>("toShip");
   const [userData, setUserData] = useState<userInterface>(createEmptyUser);
+  const [orders, setOrders] = useState<Orders | null>(null);
+  const [hasFailed, setHasFailed] = useState(false);
 
-  const tabs = [
-    { id: "WAIT_FOR_SHIP", label: "รอทางร้านจัดส่ง" },
-    { id: "COMPLETE", label: "สินค้าได้จัดส่งแล้ว" },
-    { id: "CANCELLED", label: "รายการที่ถูกยกเลิก" },
-  ];
-
-  const fetchUserData = async () => {
-    const res = await getUserById(Number(session?.user.id));
-    setUserData(res);
-  };
-  const renderContent = () => {
-    switch (activeTab) {
-      case "WAIT_FOR_SHIP":
-        return <WaitforShip />;
-      case "COMPLETE":
-        return <Complete />;
-      case "CANCELLED":
-        return <Cancelled />;
-      default:
-        return <p>Unknown tab selected.</p>;
+  const fetchOrders = async () => {
+    setHasFailed(false);
+    try {
+      const [toShip, complete, cancelled] = await Promise.all([
+        GetAllOrderItemsWaitToShip(userId),
+        GetAllOrderItemsComplete(userId),
+        GetAllOrderItemsCancel(userId),
+      ]);
+      setOrders({ toShip, complete, cancelled });
+    } catch (error) {
+      console.error("Failed to fetch orders:", error);
+      setHasFailed(true);
     }
   };
 
   useEffect(() => {
-    fetchUserData();
-  }, [session]);
+    if (!userId) return;
+    getUserById(userId).then(setUserData);
+    fetchOrders();
+  }, [userId]);
+
+  const tabs: { id: TabId; label: string; count?: number }[] = [
+    { id: "toShip", label: "รอจัดส่ง", count: orders?.toShip.length },
+    {
+      id: "complete",
+      label: "จัดส่งแล้ว",
+      count: orders ? countItems(orders.complete) : undefined,
+    },
+    { id: "cancelled", label: "ยกเลิก" },
+  ];
 
   return (
-    <section id="profile">
-      <div className="container    mx-auto flex flex-col lg:flex-row py-6 gap-4 px-4 sm:px-6 lg:px-8">
+    <section id="profile" className={PAGE_BACKGROUND}>
+      <div className={SIDE_MENU_PAGE}>
         <MenuLeft
           checkCreatedStore={session?.user.storeId}
           profile={userData}
         />
 
-        <div className="flex flex-col lg:w-3/4 gap-4 bg-white dark:bg-zinc-800  border rounded-lg shadow-md p-4 sm:p-6 sm:shadow-none sm:border-black">
-          <div className="flex border-b">
-            {tabs.map((tab) => {
-              const isActive = activeTab === tab.id;
-
-              return (
-                <button
-                  key={tab.id}
-                  className={`py-2 px-4 text-sm font-medium dark:text-white
-          ${
-            isActive
-              ? "border-b-2 border-gray-500 text-gray-500"
-              : "text-gray-500"
-          } 
-          `}
-                  onClick={() => setActiveTab(tab.id)}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
+        <div className={`${CARD} w-full flex-1 min-w-0 p-4 sm:p-6`}>
+          <h1 className="text-2xl sm:text-3xl font-bold">คำสั่งซื้อสินค้า</h1>
+          <div
+            role="group"
+            aria-label="สถานะคำสั่งซื้อ"
+            className="flex mt-2 -mx-4 px-4 sm:mx-0 sm:px-0 border-b dark:border-zinc-700"
+          >
+            {tabs.map(({ id, label, count }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={activeTab === id}
+                onClick={() => setActiveTab(id)}
+                className={cn(
+                  "flex-1 sm:flex-none min-h-[48px] sm:px-5 border-b-[3px] font-semibold whitespace-nowrap focus-visible:-outline-offset-2",
+                  activeTab === id
+                    ? "border-brand text-brand"
+                    : "border-transparent text-gray-600 hover:text-foreground dark:text-gray-400"
+                )}
+              >
+                {label}
+                {!!count && ` ${count}`}
+              </button>
+            ))}
           </div>
 
-          <div className="">{renderContent()}</div>
+          <div className="mt-4">
+            {hasFailed ? (
+              <div className="py-12 text-center">
+                <p className="text-lg">โหลดคำสั่งซื้อไม่สำเร็จ</p>
+                <button
+                  type="button"
+                  onClick={fetchOrders}
+                  className="min-h-[44px] px-3 font-semibold text-brand hover:underline underline-offset-4"
+                >
+                  ลองอีกครั้ง
+                </button>
+              </div>
+            ) : !orders ? (
+              <p
+                role="status"
+                className="py-12 text-center text-gray-600 dark:text-gray-400"
+              >
+                กำลังโหลด
+              </p>
+            ) : activeTab === "toShip" ? (
+              <WaitforShip orderItems={orders.toShip} />
+            ) : activeTab === "complete" ? (
+              <Complete orders={orders.complete} />
+            ) : (
+              <Cancelled orders={orders.cancelled} />
+            )}
+          </div>
         </div>
       </div>
     </section>

@@ -1,33 +1,23 @@
 type prop = {
   status: string;
 };
+
+const DOT_COLORS: Record<string, string> = {
+  ส่งแล้ว: "bg-gray-500",
+  รับเรื่องแล้ว: "bg-yellow-500",
+  เรียบร้อยแล้ว: "bg-green-600",
+};
+
 export default function TaskStatus({ status }: prop) {
-  const renderStatus = () => {
-    switch (status) {
-      case "ส่งแล้ว":
-        return (
-          <div className="flex space-x-2 bg-gray-300 rounded-xl items-center w-fit justify-self-center p-1">
-            <div className="flex rounded-full bg-gray-500 h-3 w-3"></div>
-            <div className="text-black">{status}</div>
-          </div>
-        );
-      case "รับเรื่องแล้ว":
-        return (
-          <div className="flex space-x-2 bg-yellow-300 rounded-xl items-center w-fit justify-self-center p-1">
-            <div className="flex rounded-full bg-yellow-500 h-3 w-3"></div>
-            <div className="text-black">{status}</div>
-          </div>
-        );
-      case "เรียบร้อยแล้ว":
-        return (
-          <div className="flex space-x-2 bg-green-300 rounded-xl items-center w-fit justify-self-center p-1">
-            <div className="flex rounded-full bg-green-500 h-3 w-3"></div>
-            <div className="text-black">{status}</div>
-          </div>
-        );
-      default:
-        return null;
-    }
-  };
-  return renderStatus();
+  const dotColor = DOT_COLORS[status];
+  if (!dotColor) return null;
+  return (
+    <span className="inline-flex items-center gap-2 whitespace-nowrap font-medium">
+      <span
+        aria-hidden="true"
+        className={`h-2.5 w-2.5 shrink-0 rounded-full ${dotColor}`}
+      />
+      {status}
+    </span>
+  );
 }
