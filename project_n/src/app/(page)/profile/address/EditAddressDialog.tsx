@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { MdEdit } from "react-icons/md";
 import {
   Dialog,
   DialogContent,
@@ -9,6 +8,7 @@ import {
   DialogTrigger,
 } from "@/app/components/ui/dialog";
 import { FieldErrors, getFieldErrors } from "@/app/component/formErrors";
+import { OUTLINE_BUTTON } from "@/app/component/styles";
 import { userAddressInterface } from "@/app/interface/userAddressInterface";
 import { updateUserAddress } from "@/app/service/address/service";
 import { useToast } from "@/hooks/use-toast";
@@ -42,6 +42,8 @@ export function EditAddressDialog({
     clearDependentNames: true,
   });
 
+  const [open, setOpen] = useState(false);
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     try {
@@ -60,6 +62,7 @@ export function EditAddressDialog({
       validateWithZod(userAddressSchema, data);
 
       await updateUserAddress(addressData.id, data);
+      setOpen(false);
       onAddressUpdated();
       toast({
         title: "แก้ไขที่อยู่สำเร็จ",
@@ -82,15 +85,14 @@ export function EditAddressDialog({
   }, [address]);
 
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <button
-          className={cn(
-            "sm:w-auto px-4 py-2 text-white bg-gray-600 rounded-lg shadow-md hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2",
-            classNameButton
-          )}
+          type="button"
+          aria-label={`แก้ไขที่อยู่ของ ${address.fullName}`}
+          className={cn(OUTLINE_BUTTON, "px-5", classNameButton)}
         >
-          <MdEdit />
+          แก้ไข
         </button>
       </DialogTrigger>
       <DialogContent>

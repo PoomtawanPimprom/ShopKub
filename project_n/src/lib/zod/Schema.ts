@@ -32,21 +32,21 @@ export const renderError = (error: unknown): { message: string } => {
 
 //register
 export const RegisterSchema = z.object({
-    username: z.string().min(3, "Username ควรมีมากกว่า 3 ตัวอักษร"),
-    email: z.string().email("โปรดกรอก E-mail ให้ถูกต้อง"),
-    password: z.string().min(8, "Password ควรมีมากกว่า 8 ตัวอักษร"),
+    username: z.string().min(3, "ชื่อผู้ใช้ต้องมีอย่างน้อย 3 ตัวอักษร"),
+    email: z.string().email("กรอกอีเมลให้ถูกต้อง เช่น name@example.com"),
+    password: z.string().min(8, "รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร"),
 });
 
 //login
 export const LoginSchema = z.object({
-    username: z.string().min(1, "โปรดกรอก username"),
-    password: z.string().min(1, "โปรดกรอก password"),
+    username: z.string().min(1, "กรอกชื่อผู้ใช้"),
+    password: z.string().min(1, "กรอกรหัสผ่าน"),
 })
 
 //report
 export const ReportSchema = z.object({
-    comment: z.string().min(1, "ข้อความรายงานควรมากกว่า 1 ตัวอักษร").max(200, "ข้อความรายงานไม่ควรเกิน 1 ตัวอักษร"),
-    selectCate: z.string().min(1, "โปรดเลือกหมวดหมู่"),
+    comment: z.string().min(1, "กรอกรายละเอียด").max(200, "รายละเอียดต้องไม่เกิน 200 ตัวอักษร"),
+    selectCate: z.string().min(1, "เลือกหัวข้อ"),
 })
 
 //store
@@ -94,7 +94,7 @@ export const productSchema = z.object({
 
 //review
 export const reviewSchema = z.object({
-    comment: z.string().min(1, "โปรดกรอกข้อความ").max(100, "เกินข้อความที่กำหนด"),
+    comment: z.string().min(1, "เขียนรีวิวก่อนส่ง").max(100, "รีวิวต้องไม่เกิน 100 ตัวอักษร"),
   });
 
 export const userAddressSchema = z.object({
@@ -102,7 +102,7 @@ export const userAddressSchema = z.object({
       .string()
       .max(30, "ชื่อ-นามสกุลมีความยาวมากเกินไป")
       .min(1, "โปรดกรอกชื่อ-นามสกุล"),
-    houseNo: z.string().regex(/^\d+$/, "เลขที่บ้านควรเป็นตัวเลข"), //บ้านเลขที่
+    houseNo: z.string().regex(/^\d[\d/-]*$/, "กรอกบ้านเลขที่เป็นตัวเลข เช่น 88/12"), //บ้านเลขที่
     moo: z.string().regex(/^\d*$/, "เลขที่หมู่บ้านควรเป็นตัวเลข").optional(), //หมู่
     subDistrict: z.string().optional(), //ตำบล
     district: z
@@ -138,7 +138,7 @@ export const transportSchema = z.object({
 // Profile
 export const profileSchema = z.object({
   name: z.string().min(1, "โปรดกรอกชื่อ"),
-  email: z.string().email("โปรดกรอก E-mail ให้ถูกต้อง"),
+  email: z.string().email("กรอกอีเมลให้ถูกต้อง เช่น name@example.com"),
   mobile: z.string()
     .regex(/^\d+$/, "เบอร์โทรศัพท์ควรเป็นตัวเลขเท่านั้น")
     .refine((val) => val.toString().length === 10, {

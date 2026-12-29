@@ -1,36 +1,26 @@
-// components
-import dynamic from "next/dynamic";
-const ImageStore = dynamic(()=> import("../component/ImageStore"))
-const InfoStore = dynamic(()=> import("../component/InfoStore"))
-const ShowProduct = dynamic(()=> import( "../component/ShowProduct"))
-
+import { notFound } from "next/navigation";
+import { PAGE_BACKGROUND, PAGE_WIDTH } from "@/app/component/styles";
 import { storeInterface } from "@/app/interface/storeInterface";
 import prisma from "@/lib/prisma/db";
-import NotFound from "@/app/not-found";
+import StoreHeader from "../component/StoreHeader";
+import ShowProduct from "../component/ShowProduct";
 
-export default async function StorePage(props: {params: Promise<{ id: number }>;}) {
+export default async function StorePage(props: {
+  params: Promise<{ id: string }>;
+}) {
   const params = await props.params;
-
-
-  const storeId = Number(params.id);
-  if(  storeId === undefined){
-    return <NotFound/> 
-  }
+  const storeId = Number(params.id) || 0;
   const store = (await prisma.store.findUnique({
     where: { id: storeId },
-    include: { Product: true },
-  })) as storeInterface;
+  })) as storeInterface | null;
+  if (!store) notFound();
+
   return (
-    <>
-      <div className="flex flex-col w-full space-y-2  ">
-        <ImageStore
-          ownerId={store?.userId}
-          store={store}
-          storeId={storeId}
-        />
-        <InfoStore store={store} />
+    <div className={PAGE_BACKGROUND}>
+      <div className={`${PAGE_WIDTH} grid gap-6 py-4 sm:gap-8 sm:py-8`}>
+        <StoreHeader store={store} />
         <ShowProduct storeId={storeId} />
       </div>
-    </>
+    </div>
   );
 }

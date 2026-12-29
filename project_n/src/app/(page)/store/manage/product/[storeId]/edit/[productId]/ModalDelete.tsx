@@ -1,54 +1,49 @@
-import Modal from "@/app/component/modal";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { getErrorMessage } from "@/app/component/formErrors";
 import { deleteProductById } from "@/app/service/product/service";
 import { useToast } from "@/hooks/use-toast";
-import { useRouter } from "next/navigation";
+import ConfirmDeleteDialog from "../../../../ConfirmDeleteDialog";
 
 type ModalDeleteprop = {
-    storeId:number| undefined
+  storeId: number;
   id: number;
+  name: string;
   open: boolean;
   onClose: () => void;
 };
 
-export default function ModalDelete({ id, open, onClose,storeId }: ModalDeleteprop) {
-    const router = useRouter();
-    const { toast }= useToast();
-    const handleDelete = async (id:number) => {
-        try {
-            await deleteProductById(id);
-            router.refresh();
-        } catch (error) {
-            if (error instanceof Error) {
-                console.error("Error uploading or submitting data", error);
-                toast({
-                  variant: "destructive",
-                  description: error.message,
-                });
-              } else {
-                console.error("Unexpected error", error);
-                toast({
-                  variant: "destructive",
-                  description: "An unexpected error occurred.",
-                });
-              }
-        } finally{
-            toast({
-                description: "ลบสินค้าเรียบร้อยแล้ว",
-            })
-            setTimeout(()=>{
-                router.push(`/store/${storeId}`)
-            },500)
-        }
+export default function ModalDelete({
+  id,
+  name,
+  open,
+  onClose,
+  storeId,
+}: ModalDeleteprop) {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const handleDelete = async () => {
+    setIsDeleting(true);
+    try {
+      await deleteProductById(id);
+      toast({ variant: "success", description: "ลบสินค้าแล้ว" });
+      router.push(`/store/${storeId}`);
+    } catch (error) {
+      toast({ variant: "destructive", description: getErrorMessage(error) });
+      setIsDeleting(false);
     }
-    return (
-    <Modal open={open} onClose={onClose}>
-      <div className="flex flex-col w-96 space-y-4">
-        <div className="flex font-bold text-xl">คุณต้องการจะลบสินค้านี้ใช่หรือไม่</div>
-        <div className="flex justify-end space-x-2">
-          <button onClick={onClose} className="px-4 py-2 rounded-xl  shadow-sm hover:shadow-2xl duration-200 hover:bg-gray-50/50">ยกเลิก</button>
-          <button onClick={()=>handleDelete(id)} className="px-4 py-2 rounded-xl bg-red-500 shadow-sm hover:shadow-2xl hover:bg-red-700  text-white">ยืนยัน</button>
-        </div>
-      </div>
-    </Modal>
+  };
+
+  return (
+    <ConfirmDeleteDialog
+      open={open}
+      onClose={onClose}
+      title={`ลบ ${name} ใช่ไหม`}
+      description="ลูกค้าจะไม่เห็นสินค้านี้อีก คำสั่งซื้อเก่ายังอยู่"
+      loading={isDeleting}
+      onConfirm={handleDelete}
+    />
   );
 }

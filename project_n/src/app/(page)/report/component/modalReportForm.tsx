@@ -1,6 +1,13 @@
 "use client";
 import Input from "@/app/component/Input";
 import Modal from "@/app/component/modal";
+import {
+  FIELD_ERROR,
+  FIELD_LABEL,
+  OUTLINE_BUTTON,
+  PRIMARY_BUTTON,
+  TEXT_INPUT,
+} from "@/app/component/styles";
 import { reportCategoryInterface } from "@/app/interface/reportCategoryInterface";
 import { createReport } from "@/app/service/report/service";
 import { getAllReportCategories } from "@/app/service/reportCategory/service";
@@ -35,7 +42,7 @@ const ModalReportForm = ({ productId, open, onClose }: prop) => {
       if(!session?.user){
         toast({
           variant:"destructive",
-          description:"โปรดทำการลงชื่อเข้าใช้งานก่อนทำการรายงานสินค้า"
+          description:"เข้าสู่ระบบก่อน แล้วค่อยรายงานสินค้า"
         })
         return
       }
@@ -50,7 +57,7 @@ const ModalReportForm = ({ productId, open, onClose }: prop) => {
       await createReport(data);
       toast({
         variant:"success",
-        description: "ส่งคำรายงานเรียบร้อย",
+        description: "ส่งรายงานแล้ว",
       });
       setError(null)
       onClose()
@@ -72,65 +79,48 @@ const ModalReportForm = ({ productId, open, onClose }: prop) => {
     fetchData();
   }, []);
   return (
-    <>
-      <Modal open={open} onClose={onClose}>
-        <div className="w-96 max-w-full">
-          <p className="text-2xl mb-2">รายงานสินค้า</p>
-          <div className="border rounded-xl w-full p-4">
-            <form className="space-y-4" onSubmit={handleSubmit}>
-              <div className="flex flex-col space-y-2 ">
-                <h1>หัวข้อ</h1>
-                <select
-                  required
-                  className="border border-gray-200  p-2 rounded-xl"
-                  value={0 || selectCate}
-                  onChange={(e) => setSelectCate(e.target.value)}
-                >
-                  <option value={0} className=" text-gray-400">
-                    โปรดระบุ
-                  </option>
-                  {reportCate.map((item, index) => (
-                    <option key={index} value={item.id}>
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <Input
-                labelClassName="text-lg font-medium"
-                label="ข้อความ"
-                name="comment"
-                onChange={(e) => setComment(e.target.value)}
-                value={comment}
-                placeholder=""
-                type=""
-                inputClassName="w-full"
-                error={error?.comment}
-              />
-              <div className="flex justify-end space-x-2">
-                <div>
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    className="px-4 py-2 text-white bg-red-600 rounded-xl font-semibold"
-                  >
-                    ปิด
-                  </button>
-                </div>
-                <div>
-                  <button
-                    disabled={loading}
-                    className="px-4 py-2 bg-primary text-white rounded-xl font-semibold"
-                  >
-                    ส่ง
-                  </button>
-                </div>
-              </div>
-            </form>
-          </div>
+    <Modal open={open} onClose={onClose}>
+      <form className="w-96 max-w-full space-y-4" onSubmit={handleSubmit}>
+        <h2 className="pr-10 text-xl font-bold">รายงานสินค้า</h2>
+        <div>
+          <label htmlFor="reportCategory" className={FIELD_LABEL}>
+            หัวข้อ
+          </label>
+          <select
+            id="reportCategory"
+            className={`${TEXT_INPUT} w-full`}
+            value={selectCate}
+            onChange={(e) => setSelectCate(e.target.value)}
+          >
+            <option value="">เลือกหัวข้อ</option>
+            {reportCate.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+          {error?.selectCate && (
+            <p className={FIELD_ERROR}>{error.selectCate.message}</p>
+          )}
         </div>
-      </Modal>
-    </>
+        <Input
+          label="รายละเอียด"
+          name="comment"
+          onChange={(e) => setComment(e.target.value)}
+          value={comment}
+          type="textarea"
+          error={error?.comment}
+        />
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={onClose} className={OUTLINE_BUTTON}>
+            ปิด
+          </button>
+          <button disabled={loading} className={PRIMARY_BUTTON}>
+            {loading ? "กำลังส่ง..." : "ส่งรายงาน"}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 };
 

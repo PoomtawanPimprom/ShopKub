@@ -19,6 +19,13 @@ export const PRIMARY_BUTTON =
 export const OUTLINE_BUTTON =
   "inline-flex items-center justify-center gap-2 min-h-[44px] rounded-lg border border-gray-300 bg-white font-semibold hover:border-primary hover:text-brand transition-colors dark:border-zinc-600 dark:bg-transparent dark:hover:border-brand disabled:cursor-not-allowed disabled:opacity-60";
 
+export const DANGER_BUTTON =
+  "inline-flex items-center justify-center gap-2 min-h-[44px] rounded-lg bg-red-700 text-white font-semibold hover:bg-red-800 transition-colors disabled:cursor-not-allowed disabled:opacity-60";
+
+export const FIELD_LABEL = "block mb-1.5 font-medium";
+
+export const FIELD_ERROR = "mt-1 text-sm text-red-700 dark:text-red-400";
+
 export const TEXT_INPUT =
   "h-11 px-3 rounded-lg border border-gray-300 bg-white text-base dark:border-zinc-600 dark:bg-zinc-900";
 

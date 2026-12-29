@@ -1,79 +1,68 @@
 "use client";
 
-import { SIDE_MENU_PAGE } from "@/app/component/styles";
+import { Search } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useState, use } from "react";
+import { getErrorMessage } from "@/app/component/formErrors";
+import {
+  DANGER_BUTTON,
+  OUTLINE_BUTTON,
+  PRIMARY_BUTTON,
+  TEXT_INPUT,
+} from "@/app/component/styles";
 import { inventoryInterface } from "@/app/interface/inventoryInterface";
 import { productInterface } from "@/app/interface/productInterface";
-
 import {
   deleteInventoryByInventoryId,
   getInventoriesByProductId,
 } from "@/app/service/inventory/service";
 import { getProductsByStoreId } from "@/app/service/product/service";
+import { useToast } from "@/hooks/use-toast";
+import { formatBaht, formatVariant } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import ConfirmDeleteDialog from "../../ConfirmDeleteDialog";
+import StorePage from "../../StorePage";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useState, use } from "react";
-import StoreSideBar from "../../StoreSideBar";
-import Table from "@/app/component/table/Table";
-import TableHeader from "@/app/component/table/TableHeader";
-import TableRow from "@/app/component/table/TableRow";
-import TableHead from "@/app/component/table/TableHead";
-import TableBody from "@/app/component/table/TableBody";
-import TableData from "@/app/component/table/Tabledata";
-
-const InventoryByStoreIdPage = (props: { params: Promise<{ id: number }> }) => {
+const InventoryByStoreIdPage = (props: { params: Promise<{ id: string }> }) => {
   const params = use(props.params);
-  const router = useRouter();
   const storeId = Number(params.id);
-  const [products, setProducts] = useState<productInterface[]>([]);
+  const { toast } = useToast();
   const [inventories, setInventories] = useState<inventoryInterface[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
   //filter
   const [search, setSearch] = useState("");
   const [sortDate, setSortDate] = useState("desc");
 
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [isConfirming, setIsConfirming] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
-  const fetchData = async () => {
-    const query = new URLSearchParams({
-      search,
-      sortDate,
-    }).toString();
-    const data = await getProductsByStoreId(storeId, query);
-    setProducts(data);
-  };
-
-  const fetchInventoriesByProductId = async (productId: number) => {
-    const query = new URLSearchParams({
-      search,
-      sortDate,
-    }).toString();
-    const data = await getInventoriesByProductId(productId, query);
-    return data;
-  };
-  useEffect(() => {
-    if (products.length > 0) {
-      const fetchAllInventories = async () => {
-        const allInventories = await Promise.all(
-          products.map(async (product: productInterface) => {
-            const inventoriesForProduct = await fetchInventoriesByProductId(
-              Number(product.id)
-            );
-            return inventoriesForProduct;
-          })
-        );
-        setInventories(allInventories.flat());
-      };
-      fetchAllInventories();
+  const fetchData = async (sort = sortDate) => {
+    setIsLoading(true);
+    try {
+      const query = new URLSearchParams({ search, sortDate: sort }).toString();
+      const products: productInterface[] = await getProductsByStoreId(
+        storeId,
+        query
+      );
+      const rows = await Promise.all(
+        products.map((product) =>
+          getInventoriesByProductId(Number(product.id), query)
+        )
+      );
+      setInventories(rows.flat());
+      setSelectedIds([]);
+    } catch (error) {
+      toast({ variant: "destructive", description: getErrorMessage(error) });
+    } finally {
+      setIsLoading(false);
     }
-  }, [products]);
+  };
 
   useEffect(() => {
     fetchData();
   }, []);
-
-  const handleFliterChange = () => {
-    fetchData();
-  };
 
   const handleCheckboxChange = (id: number, checked: boolean) => {
     if (checked) {
@@ -84,130 +73,183 @@ const InventoryByStoreIdPage = (props: { params: Promise<{ id: number }> }) => {
   };
 
   const handleDeleteSelected = async () => {
+    setIsDeleting(true);
     try {
       await Promise.all(
-        selectedIds.map(async (id) => {
-          await deleteInventoryByInventoryId(id); // ลบทีละ id
-        })
+        selectedIds.map((id) => deleteInventoryByInventoryId(id)) // ลบทีละ id
       );
-      fetchData();
-      setSelectedIds([]);
+      toast({
+        variant: "success",
+        description: `ลบ ${selectedIds.length} รายการออกจากคลังแล้ว`,
+      });
     } catch (error) {
-      console.error("Error deleting selected inventories:", error);
+      toast({ variant: "destructive", description: getErrorMessage(error) });
+    } finally {
+      setIsDeleting(false);
+      setIsConfirming(false);
+      fetchData();
     }
   };
+
   return (
-    <div className={SIDE_MENU_PAGE}>
-  <StoreSideBar storeId={storeId.toString()} />
-  <div className="w-full flex-1 min-w-0">
-    <div className="flex flex-col w-full border dark:border-none p-4 md:p-6 rounded-lg bg-white h-full dark:bg-black dark:border-gray-600 dark:border-x gap-2">
-      <div className="text-2xl md:text-3xl font-bold">
-        <p>คลังสินค้า</p>
-      </div>
-      
-      {/* Search และ Filter */}
-      <div className="flex flex-col md:flex-row my-2 space-y-2 md:space-y-0 md:space-x-2">
-        <div className="flex flex-col md:flex-row space-y-2 md:space-y-0 md:space-x-2 w-full">
-          <input
-            className="w-full md:w-auto p-2 rounded-lg border border-gray-400 dark:bg-zinc-800 dark:border-none dark:text-white focus:border-none"
-            type="text"
-            placeholder="search..."
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          
-          <select
-            value={sortDate || 0}
-            className="w-full md:w-auto p-2 rounded-lg border border-gray-400"
-            onChange={(e) => setSortDate(e.target.value)}
-          >
-            <option value={0} disabled>เรียงจาก</option>
-            <option value="asc">เก่าสุด</option>
-            <option value="desc">ล่าสุด</option>
-          </select>
-          
-          <button
-            className="w-full md:w-auto py-2 px-4 rounded-lg bg-primary text-white"
-            type="submit"
-            onClick={handleFliterChange}
-          >
-            กรอง
+    <StorePage
+      storeId={storeId}
+      title="คลังสินค้า"
+      action={
+        <Link
+          href={`/store/manage/product/${storeId}/create`}
+          className={`${PRIMARY_BUTTON} px-5`}
+        >
+          สร้างสินค้า
+        </Link>
+      }
+    >
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <form
+          className="flex w-full gap-2 sm:w-auto"
+          onSubmit={(e) => {
+            e.preventDefault();
+            fetchData();
+          }}
+        >
+          <div className="relative min-w-0 flex-1 sm:w-64">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 top-3 h-5 w-5 text-gray-500 dark:text-gray-400"
+            />
+            <input
+              type="search"
+              aria-label="ค้นหาชื่อสินค้า"
+              placeholder="ค้นหาชื่อสินค้า"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className={`${TEXT_INPUT} w-full pl-10`}
+            />
+          </div>
+          <button type="submit" className={`${OUTLINE_BUTTON} px-5`}>
+            ค้นหา
           </button>
+        </form>
+        <select
+          aria-label="เรียงตามวันที่เพิ่ม"
+          value={sortDate}
+          onChange={(e) => {
+            setSortDate(e.target.value);
+            fetchData(e.target.value);
+          }}
+          className={TEXT_INPUT}
+        >
+          <option value="desc">ล่าสุด</option>
+          <option value="asc">เก่าสุด</option>
+        </select>
+        {selectedIds.length > 0 && (
           <button
-            className="w-full md:w-auto py-2 px-4 rounded-lg bg-primary text-white"
-            type="submit"
-            onClick={handleFliterChange}
+            type="button"
+            onClick={() => setIsConfirming(true)}
+            className={`${DANGER_BUTTON} px-5 sm:ml-auto`}
           >
-            โหลดใหม่
+            ลบที่เลือก {selectedIds.length} รายการ
           </button>
-        </div>
-        
-        <div className="flex w-full justify-end items-end">
-          <button
-            onClick={fetchData}
-            className={`w-full md:w-auto py-2 px-4 rounded-lg ${
-              selectedIds.length === 0
-                ? "bg-gray-200 text-gray-700 dark:bg-bg-dark dark:text-white"
-                : "bg-red-500 text-white dark:text-white"
-            }`}
-          >
-            {selectedIds.length} สินค้าที่ต้องการลบ
-          </button>
-        </div>
+        )}
       </div>
 
-      {/* Table */}
-      <div className="w-full overflow-x-auto rounded-lg border">
-        <Table className="min-w-full">
-          <TableHeader className="text-sm 2xl:text-base text-gray-800 bg-gray-50 dark:bg-black dark:text-accent-foreground">
-            <TableRow className="font-semibold">
-              <TableHead className="px-2 py-3 ">เลือก</TableHead>
-              <TableHead className="px-4 py-3">ชื่อสินค้า</TableHead>
-              <TableHead className="px-4 py-3 hidden md:table-cell">สี</TableHead>
-              <TableHead className="px-4 py-3 hidden md:table-cell">ไซส์</TableHead>
-              <TableHead className="px-4 py-3">สินค้าในคลัง</TableHead>
-              <TableHead className="px-4 py-3 hidden md:table-cell">ราคา</TableHead>
-              <TableHead className="px-4 py-3 text-right">แก้ไข</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {inventories.map((item, index) => (
-              <TableRow
-                key={index}
-                className="bg-white border-b dark:bg-zinc-900 hover:bg-gray-50 dark:hover:bg-zinc-600"
-              >
-                <TableData className=" px-2 py-4 text-center">
-                  <input
-                    type="checkbox"
-                    checked={selectedIds.includes(item.id!)}
-                    onChange={(e) => handleCheckboxChange(item.id!, e.target.checked)}
-                  />
-                </TableData>
-                <th
-                  scope="row"
-                  className="px-4 py-4 font-medium text-gray-900 whitespace-nowrap overflow-hidden dark:text-white"
-                >
-                  {item.product?.name}
-                </th>
-                <TableData className="hidden md:table-cell px-4 py-4 text-center">{item.color}</TableData>
-                <TableData className="hidden md:table-cell px-4 py-4 text-center">{item.size}</TableData>
-                <TableData className="px-4 py-4 text-center">{item.quantity}</TableData>
-                <TableData className="hidden md:table-cell px-4 py-4 text-center">{item.product?.price}</TableData>
-                <TableData className="px-4 py-4 text-right">
-                  <button
-                    onClick={() => router.push(`/store/manage/product/${storeId}/edit/${item.product?.id}`)}
-                    className="font-medium text-blue-600 dark:text-blue-500 hover:underline"
+      {inventories.length === 0 ? (
+        <p
+          role="status"
+          className="py-12 text-center text-lg text-gray-600 dark:text-gray-400"
+        >
+          {isLoading
+            ? "กำลังโหลด..."
+            : search
+              ? "ไม่พบสินค้าที่ค้นหา"
+              : "ยังไม่มีสินค้าในคลัง"}
+        </p>
+      ) : (
+        <table
+          aria-busy={isLoading}
+          className={cn("mt-4 w-full", isLoading && "opacity-60")}
+        >
+          <thead>
+            <tr className="border-b text-left dark:border-zinc-700 [&>th]:py-2 [&>th]:font-medium [&>th]:text-gray-600 dark:[&>th]:text-gray-400">
+              <th className="w-11">
+                <span className="sr-only">เลือก</span>
+              </th>
+              <th>สินค้า</th>
+              <th className="w-20 text-right">คงเหลือ</th>
+              <th className="hidden w-28 text-right md:table-cell">ราคา</th>
+              <th className="w-[72px]">
+                <span className="sr-only">แก้ไข</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {inventories.map((item) => {
+              const name = [item.product?.name, formatVariant(item)]
+                .filter(Boolean)
+                .join(" ");
+              return (
+                <tr key={item.id} className="border-b dark:border-zinc-700">
+                  <td>
+                    <label className="-ml-3 grid h-11 w-11 cursor-pointer place-items-center">
+                      <input
+                        type="checkbox"
+                        aria-label={`เลือก ${name}`}
+                        checked={selectedIds.includes(item.id!)}
+                        onChange={(e) =>
+                          handleCheckboxChange(item.id!, e.target.checked)
+                        }
+                        className="h-5 w-5 accent-primary"
+                      />
+                    </label>
+                  </td>
+                  <td className="py-3 [overflow-wrap:anywhere]">
+                    <span className="block font-semibold leading-snug">
+                      {item.product?.name}
+                    </span>
+                    <span className="block text-gray-600 dark:text-gray-400">
+                      {formatVariant(item)}
+                    </span>
+                    <span className="block tabular-nums md:hidden">
+                      {formatBaht(item.product?.price ?? 0)}
+                    </span>
+                  </td>
+                  <td
+                    className={cn(
+                      "text-right tabular-nums",
+                      item.quantity === 0 &&
+                        "font-semibold text-red-700 dark:text-red-400"
+                    )}
                   >
-                    แก้ไข
-                  </button>
-                </TableData>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-    </div>
-  </div>
-</div>
+                    {item.quantity === 0 ? "หมด" : item.quantity}
+                  </td>
+                  <td className="hidden text-right tabular-nums md:table-cell">
+                    {formatBaht(item.product?.price ?? 0)}
+                  </td>
+                  <td className="text-right">
+                    <Link
+                      href={`/store/manage/product/${storeId}/edit/${item.product?.id}`}
+                      aria-label={`แก้ไข ${name}`}
+                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-end font-medium text-brand underline-offset-4 hover:underline"
+                    >
+                      แก้ไข
+                    </Link>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+
+      <ConfirmDeleteDialog
+        open={isConfirming}
+        onClose={() => setIsConfirming(false)}
+        title={`ลบ ${selectedIds.length} รายการออกจากคลังใช่ไหม`}
+        description="ลูกค้าจะเลือกไซส์หรือสีเหล่านี้ไม่ได้อีก ตัวสินค้ายังอยู่ในร้าน"
+        loading={isDeleting}
+        onConfirm={handleDeleteSelected}
+      />
+    </StorePage>
   );
 };
 

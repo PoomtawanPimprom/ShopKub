@@ -1,16 +1,23 @@
 "use client";
 
-import { CARD, PAGE_BACKGROUND, SIDE_MENU_PAGE } from "@/app/component/styles";
+import {
+  CARD,
+  DANGER_BUTTON,
+  OUTLINE_BUTTON,
+  PAGE_BACKGROUND,
+  SIDE_MENU_PAGE,
+} from "@/app/component/styles";
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import MenuLeft from '../menuleft';
 import { createEmptyUser } from "../emptyUser";
-import { Separator } from "@/app/components/ui/separator"
 import { deleteAddress, getUserAddress } from "@/app/service/address/service";
 import { userAddressInterface } from "@/app/interface/userAddressInterface";
 import { useSession } from "next-auth/react";
 import { userInterface } from "@/app/interface/userInterface";
 import { getUserById } from "@/app/service/profile/service";
-import { FaRegTrashAlt } from "react-icons/fa";
+import { getErrorMessage } from "@/app/component/formErrors";
+import { useToast } from "@/hooks/use-toast";
+import { formatAddress } from "@/lib/format";
 import { CreateAddressDialog } from "./CreateAddressDialog";
 import { EditAddressDialog } from "./EditAddressDialog";
 
@@ -22,6 +29,10 @@ export default function AddressPage() {
     const [addresses, setAddresses] = useState<userAddressInterface[]>([]);
     const [userData, setUserData] = useState<userInterface>(createEmptyUser);
 
+    const [isLoading, setIsLoading] = useState(true);
+    const [confirmingId, setConfirmingId] = useState<number | null>(null);
+    const { toast } = useToast();
+
     // Pagination states
     const [currentPage, setCurrentPage] = useState(1);
 
@@ -29,12 +40,20 @@ export default function AddressPage() {
         if (!userId) return;
         const userAddress = await getUserAddress(userId);
         setAddresses(userAddress);
+        setIsLoading(false);
       }, [userId]);
 
-    const deleteDataAddress = useCallback(async (id: number) => {
-        await deleteAddress(id);
-        fetchAddressData();
-      }, [fetchAddressData]);
+    const deleteDataAddress = async (id: number) => {
+        try {
+            await deleteAddress(id);
+            setConfirmingId(null);
+            // The last address of a page is gone: show the page before it.
+            if (currentAddresses.length === 1) prevPage();
+            fetchAddressData();
+        } catch (error) {
+            toast({ variant: "destructive", description: getErrorMessage(error) });
+        }
+    };
     
     const fetchUserData = useCallback(async () => {
         if (!userId) return;
@@ -71,64 +90,80 @@ export default function AddressPage() {
                 {/* Content right */}
                 <div className={`${CARD} w-full flex-1 min-w-0 flex flex-col gap-4 p-4 sm:p-6`}>
 
-                    <div className='dark:text-white flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3'>
-                        <h1 className='text-2xl font-bold'>ที่อยู่ของฉัน</h1>
-                        {/* Create Addresses */}
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <h1 className="text-2xl font-bold">ที่อยู่ของฉัน</h1>
                         <CreateAddressDialog onAddressCreated={fetchAddressData} userId={Number(session?.user.id)} />
                     </div>
-                    <Separator className='dark:bg-white' />
-                    {/* Fetch list data */}
-                    {currentAddresses.map((address) => (
-                        <div key={address.id} className="flex flex-col gap-2 p-4  rounded-lg">
 
-                            <div className="dark:bg-zinc-700 p-4 rounded-xl shadow-md space-y-4">
-                                {/* ชื่อและเบอร์โทร */}
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <h1 className="dark:text-white text-lg font-semibold text-gray-900">
-                                        {address.fullName || "No Name"}
-                                    </h1>
-                                    <span className="dark:text-white text-gray-600 text-sm">|</span>
-                                    <p className="dark:text-white text-gray-600 text-sm">{address.mobile || "No Number"}</p>
-                                    {/* Show Tag Default */}
+                    {addresses.length === 0 && (
+                        <p className="py-8 text-center text-lg text-gray-600 dark:text-gray-400">
+                            {isLoading ? "กำลังโหลด..." : "ยังไม่มีที่อยู่ เพิ่มไว้ก่อนจะได้สั่งซื้อเร็วขึ้น"}
+                        </p>
+                    )}
+
+                    <ul className="divide-y dark:divide-zinc-700">
+                        {currentAddresses.map((address) => (
+                            <li key={address.id} className="grid gap-3 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                                <div className="min-w-0">
+                                    <p className="break-words font-semibold">
+                                        {address.fullName}{" "}
+                                        <span className="font-normal">{address.mobile}</span>
+                                    </p>
+                                    <p className="break-words text-gray-700 dark:text-gray-300">
+                                        {formatAddress(address)}
+                                    </p>
                                     {address.addressStatusId === 2 && (
-                                        <span className="text-white ml-2 px-2 py-1 text-xs font-semibold  bg-green-500 rounded-lg">
-                                            Default
-                                        </span>
+                                        <p className="font-medium text-brand">ที่อยู่เริ่มต้น</p>
                                     )}
                                 </div>
-
-                                {/* ข้อมูลที่อยู่ */}
-                                <div className="dark:text-white grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-sm text-gray-700">
-                                    <p><span className="font-medium">บ้านเลขที่: </span>{address.houseNo || "N/A"}</p>
-                                    <p><span className="font-medium">หมู่: </span>{address.moo || "N/A"}</p>
-                                    <p><span className="font-medium">จังหวัด: </span>{address.province || "N/A"}</p>
-                                    <p><span className="font-medium">อำเภอ: </span>{address.district || "N/A"}</p>
-                                    <p><span className="font-medium">ตำบล: </span>{address.subDistrict || "N/A"}</p>
-                                    <p><span className="font-medium">รหัสไปรษณีย์: </span>{address.postalCode || "N/A"}</p>
+                                <div className="flex gap-2">
+                                    {confirmingId === address.id ? (
+                                        <>
+                                            <button
+                                                type="button"
+                                                autoFocus
+                                                onClick={() => deleteDataAddress(address.id)}
+                                                className={`${DANGER_BUTTON} px-5`}
+                                            >
+                                                ยืนยันลบ
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setConfirmingId(null)}
+                                                className={`${OUTLINE_BUTTON} px-5`}
+                                            >
+                                                ไม่ลบ
+                                            </button>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <EditAddressDialog address={address} onAddressUpdated={fetchAddressData} />
+                                            <button
+                                                type="button"
+                                                aria-label={`ลบที่อยู่ของ ${address.fullName}`}
+                                                onClick={() => setConfirmingId(address.id)}
+                                                className={`${OUTLINE_BUTTON} px-5`}
+                                            >
+                                                ลบ
+                                            </button>
+                                        </>
+                                    )}
                                 </div>
+                            </li>
+                        ))}
+                    </ul>
 
-                                {/* ปุ่มสำหรับการจัดการ */}
-                                <div className="flex justify-end">
-                                    <EditAddressDialog address={address} onAddressUpdated={fetchAddressData} />
-
-                                    <button onClick={() => deleteDataAddress(address.id)} className="ml-1 self-end text-sm px-4 py-2 text-white bg-red-600 rounded-lg shadow-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2">
-                                        <FaRegTrashAlt />
-                                    </button>
-                                </div>
-                            </div>
-
+                    {totalPages > 1 && (
+                        <div className="flex items-center justify-between gap-2">
+                            <button type="button" onClick={prevPage} disabled={currentPage === 1} className={`${OUTLINE_BUTTON} px-5`}>
+                                ก่อนหน้า
+                            </button>
+                            <span>หน้า {currentPage} จาก {totalPages}</span>
+                            <button type="button" onClick={nextPage} disabled={currentPage === totalPages} className={`${OUTLINE_BUTTON} px-5`}>
+                                ถัดไป
+                            </button>
                         </div>
-                    ))}
-
-                    {/* Pagination Controls */}
-                    <div className="flex justify-between mt-4">
-                        <button onClick={prevPage}  className={`px-4 py-2 text-white bg-gray-500 rounded-lg ${currentPage === 1 ? "hidden" : ""}`}>
-                            Prev
-                        </button>
-                        <button  onClick={nextPage} className={`px-4 py-2 text-white bg-gray-500 rounded-lg ${currentPage === totalPages ? "hidden" : ""}`} >
-                            Next
-                        </button>
-                    </div>
+                    )}
 
                 </div>
             </div>

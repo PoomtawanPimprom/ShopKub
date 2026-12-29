@@ -1,12 +1,13 @@
-import { Loader2 } from "lucide-react"
+import { Loader2 } from "lucide-react";
 
 export default function Loading() {
   return (
-    <div className="w-full h-screen flex flex-col items-center justify-center">
-      <div className="flex flex-col items-center gap-2">
-        <Loader2 className="h-8 w-8 animate-spin text-gray-500" />
-        <h2 className="text-xl font-semibold text-gray-700">กำลังโหลด...</h2>
-      </div>
+    <div
+      role="status"
+      className="flex h-screen w-full flex-col items-center justify-center gap-2 text-gray-600 dark:text-gray-400"
+    >
+      <Loader2 aria-hidden="true" className="h-8 w-8 animate-spin" />
+      <p className="text-lg">กำลังโหลด...</p>
     </div>
-  )
+  );
 }

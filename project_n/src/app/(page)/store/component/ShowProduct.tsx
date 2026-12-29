@@ -1,46 +1,43 @@
 "use client";
 
-import ProductCard from "@/app/component/productCard";
+import { useEffect, useState } from "react";
+import { getErrorMessage } from "@/app/component/formErrors";
+import ProductGrid from "@/app/component/ProductGrid";
 import { productInterface } from "@/app/interface/productInterface";
 import { getProductsByStoreId } from "@/app/service/product/service";
-import { useEffect, useState } from "react";
-
-//icon
-import { Box } from "lucide-react";
 
 interface prop {
   storeId: number;
 }
 
 const ShowProduct = ({ storeId }: prop) => {
-  const [products, setProducts] = useState<productInterface[]>([]);
-
-  const fetchData = async () => {
-    const data = await getProductsByStoreId(storeId);
-    setProducts(data);
-  };
+  const [products, setProducts] = useState<productInterface[] | null>(null);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    fetchData();
-  }, []);
+    getProductsByStoreId(storeId)
+      .then(setProducts)
+      .catch((error) =>
+        setError(getErrorMessage(error) ?? "โหลดสินค้าไม่สำเร็จ")
+      );
+  }, [storeId]);
+
   return (
-    <div className="flex   mx-auto">
-      <div className="flex flex-col md:w-[747px] lg:w-[1000px] xl:w-[1400px] h-full dark:bg-zinc-950 border rounded-xl">
-        <div className="header flex w-full p-2 text-3xl font-bold space-x-2 items-center">
-        <Box />
-          <p>รายการสินค้า</p>
-        </div>
-        <div className="header flex flex-col h-full w-full p-2">
-          <div className="grid h-full grid-cols-2 md:grid-cols-3 gap-4  xl:grid-cols-5  grid-flow-row auto-rows-auto items-center justify-center">
-            {products.map((item, index) => (
-              <div className="flex mx-auto w-full" key={index}>
-                <ProductCard product={item} />
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
+    <section>
+      <h2 className="mb-4 text-xl font-bold sm:text-2xl">
+        สินค้าในร้าน{!!products?.length && ` ${products.length} รายการ`}
+      </h2>
+      {products?.length ? (
+        <ProductGrid products={products} />
+      ) : (
+        <p
+          role="status"
+          className="py-12 text-center text-lg text-gray-600 dark:text-gray-400"
+        >
+          {error || (products ? "ร้านนี้ยังไม่มีสินค้า" : "กำลังโหลด...")}
+        </p>
+      )}
+    </section>
   );
 };
 

@@ -1,10 +1,9 @@
-import { CARD, SIDE_MENU_PAGE } from "@/app/component/styles";
 import { orderItemInterface } from "@/app/interface/orderItemInterface";
 import { userAddressInterface } from "@/app/interface/userAddressInterface";
 import { OrderItemStatusId } from "@/lib/constants";
 import prisma from "@/lib/prisma/db";
 import { requireStoreOwnerPage } from "../../requireStoreOwnerPage";
-import StoreSideBar from "../../StoreSideBar";
+import StorePage from "../../StorePage";
 import ShipList from "./ShipList";
 
 export default async function toShipPage(props: {
@@ -30,15 +29,11 @@ export default async function toShipPage(props: {
   });
 
   return (
-    <div className={SIDE_MENU_PAGE}>
-      <StoreSideBar storeId={storeId.toString()} />
-      <div className={`${CARD} w-full flex-1 min-w-0 p-4 sm:p-6`}>
-        <h1 className="text-2xl sm:text-3xl font-bold">สินค้าที่ต้องจัดส่ง</h1>
-        <ShipList
-          products={toShipItems as unknown as orderItemInterface[]}
-          userAddress={userAddresses as userAddressInterface[]}
-        />
-      </div>
-    </div>
+    <StorePage storeId={storeId} title="สินค้าที่ต้องจัดส่ง">
+      <ShipList
+        products={toShipItems as unknown as orderItemInterface[]}
+        userAddress={userAddresses as userAddressInterface[]}
+      />
+    </StorePage>
   );
 }

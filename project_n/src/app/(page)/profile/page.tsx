@@ -1,8 +1,15 @@
 "use client";
-import { CARD, PAGE_BACKGROUND, SIDE_MENU_PAGE } from "@/app/component/styles";
+import Avatar from "@/app/component/Avatar";
+import Input from "@/app/component/Input";
+import {
+    CARD,
+    OUTLINE_BUTTON,
+    PAGE_BACKGROUND,
+    PRIMARY_BUTTON,
+    SIDE_MENU_PAGE,
+} from "@/app/component/styles";
 import React, { useEffect, useState } from 'react'
 import { userInterface } from '@/app/interface/userInterface';
-import Image from 'next/image'
 import { useToast } from "@/hooks/use-toast";
 import MenuLeft from './menuleft'
 import { createEmptyUser } from "./emptyUser";
@@ -17,9 +24,8 @@ function Profile() {
     const { data: session } = useSession();
     const { toast } = useToast();
     const router = useRouter();
-    const [profileImage, setProfileImage] = useState<string>("");
     const [user, setUser] = useState<userInterface | null>(null);
-    const [imageDimensions, setImageDimensions] = useState<{ width: number; height: number } | null>(null);
+    const [isUploading, setIsUploading] = useState(false);
     const [error, setError] = useState<FieldErrors | null>(null);
     const [userData, setUserData] = useState<userInterface>(createEmptyUser);
 
@@ -30,6 +36,7 @@ function Profile() {
             const imageName = genarateImageName();
             const folder = `profile/${userData.id}/`;
 
+            setIsUploading(true);
             try {
                 // Check if there is an original picture in the profile.
                 if (userData.profile) {
@@ -38,7 +45,6 @@ function Profile() {
                 }
                 // Upload the file to Firebase
                 const { downloadURL } = await uploadImageToFirebase(file, imageName, folder);
-                setProfileImage(downloadURL);
 
                 await updateUserById(userData.id, {
                     ...userData,
@@ -49,30 +55,22 @@ function Profile() {
                     ...prevData,
                     profile: downloadURL,
                 }));
-                // Fetch image dimensions
-                const img = document.createElement("img"); // Correct way to create an image element
-                img.src = downloadURL;
-                img.onload = () => {
-                    setImageDimensions({
-                        width: img.width,
-                        height: img.height,
-                    });
-                };
 
                 // Show success toast
                 toast({
-                    title: "Upload Successful",
-                    description: "Your profile image has been uploaded successfully.",
+                    title: "เปลี่ยนรูปโปรไฟล์แล้ว",
                     variant: "success",
                 });
                 router.refresh();
             } catch (error) {
                 console.error("Error uploading the image:", error);
                 toast({
-                    title: "Upload Failed",
-                    description: "There was an issue uploading your image. Please try again.",
+                    title: "อัปโหลดรูปไม่สำเร็จ",
+                    description: "ลองใหม่อีกครั้ง หรือเลือกรูปอื่น",
                     variant: "destructive",
                 });
+            } finally {
+                setIsUploading(false);
             }
         }
     };
@@ -131,14 +129,14 @@ function Profile() {
             fetchUserData();
             setError(null);
             toast({
-                title: "แก้ไขโปรไฟล์เสร็จสิ้น",
+                title: "บันทึกข้อมูลแล้ว",
                 variant: "success",
             });
         } catch (error) {
             const fieldErrors = getFieldErrors(error);
             if (fieldErrors) setError(fieldErrors);
             toast({
-                title: "แก้ไขที่อยู่ไม่สำเร็จ",
+                title: "บันทึกข้อมูลไม่สำเร็จ",
                 variant: "destructive",
             });
         }
@@ -153,55 +151,56 @@ function Profile() {
                 {/* Content right */}
                 <div className="w-full flex-1 min-w-0 flex flex-col gap-6">
                     {/* Form Section */}
-                    <form onSubmit={onSubmitUpdate} action="" className={`${CARD} p-4 sm:p-6 space-y-4`}>
-                        <div className="space-y-1">
-                            <label htmlFor="name" className="dark:text-white block text-sm font-medium text-gray-700">
-                                ชื่อ
+                    <form onSubmit={onSubmitUpdate} className={`${CARD} space-y-4 p-4 sm:p-6`}>
+                        <h1 className="text-2xl font-bold">จัดการบัญชี</h1>
+
+                        <div className="flex items-center gap-4">
+                            <Avatar src={userData.profile} className="h-20 w-20" />
+                            <label className={`${OUTLINE_BUTTON} cursor-pointer px-5 focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-brand`}>
+                                {isUploading ? "กำลังอัปโหลด..." : "เปลี่ยนรูปโปรไฟล์"}
+                                <input
+                                    type="file"
+                                    accept="image/*"
+                                    disabled={isUploading}
+                                    onChange={handleImageChange}
+                                    className="sr-only"
+                                />
                             </label>
-                            <input
+                        </div>
+
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <Input
+                                label="ชื่อ"
                                 name="name"
                                 type="text"
-                                id="name"
-                                value={userData.name}
+                                autoComplete="name"
+                                value={userData.name ?? ""}
                                 onChange={handleInputChange}
-                                className={`w-full px-3 py-2 border dark:text-white border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-gray-500 focus:border-gray-500 sm:w-1/2 ${error?.name ? 'border-red-500' : 'border-gray-300'}`}
+                                error={error?.name}
                             />
-                            {error?.name && <p className="text-red-500 text-sm">{error.name.message}</p>}
-                        </div>
-                        <div className="space-y-1">
-                            <label htmlFor="email" className="dark:text-white block text-sm font-medium text-gray-700">
-                                อีเมล
-                            </label>
-                            <input name="email" type="email" id="email" value={userData.email ? userData.email : ""}
+                            <Input
+                                label="อีเมล"
+                                name="email"
+                                type="email"
+                                autoComplete="email"
+                                value={userData.email ?? ""}
                                 onChange={handleInputChange}
-                                className={`w-full px-3 py-2 border dark:text-white border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-gray-500 focus:border-gray-500 sm:w-1/2 ${error?.email ? 'border-red-500' : 'border-gray-300'}`}
+                                error={error?.email}
                             />
-                            {error?.email && <p className="text-red-500 text-sm">{error.email.message}</p>}
-                        </div>
-                        <div className="space-y-1">
-                            <label htmlFor="mobile" className="dark:text-white block text-sm font-medium text-gray-700">
-                                เบอร์โทรศัพท์
-                            </label>
-                            <input name="mobile"
-                                type="text"
-                                id="mobile"
-                                value={userData.mobile ? userData.mobile : ""}
+                            <Input
+                                label="เบอร์โทรศัพท์"
+                                name="mobile"
+                                type="tel"
+                                autoComplete="tel"
+                                value={userData.mobile ?? ""}
                                 onChange={handleInputChange}
-                                className={`w-1/2 px-3 py-2 border dark:text-white border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-gray-500 focus:border-gray-500 sm:w-1/3" ${error?.mobile ? 'border-red-500' : 'border-gray-300'}`}
+                                error={error?.mobile}
                             />
-                            {error?.mobile && <p className="text-red-500 text-sm">{error.mobile.message}</p>}
-                        </div>
-                        <div className="space-y-1">
-                            <label
-                                htmlFor="birthdate"
-                                className="block text-sm font-medium text-gray-700 dark:text-white"
-                            >
-                                Date of Birth
-                            </label>
-                            <input
-                                type="date"
-                                id="birthdate"
+                            <Input
+                                label="วันเกิด"
                                 name="birthdate"
+                                type="date"
+                                autoComplete="bday"
                                 value={userData.birthdate ? new Date(userData.birthdate).toISOString().split("T")[0] : ""}
                                 onChange={(e) => {
                                     setUserData((prevData) => ({
@@ -209,43 +208,14 @@ function Profile() {
                                         birthdate: e.target.value ? new Date(e.target.value) : undefined,
                                     }));
                                 }}
-                                className={`w-full sm:w-1/2 md:w-1/3 lg:w-1/4 px-3 py-2 border rounded-md shadow-sm  dark:text-white
-            focus:outline-none focus:ring-2 focus:ring-gray-500 focus:border-gray-500
-            ${error?.birthdate ? 'border-red-500' : 'border-gray-300'}`}
+                                error={error?.birthdate}
                             />
-                            {error?.birthdate && <p className="text-red-500 text-sm">{error.birthdate.message}</p>}
                         </div>
 
-                        <div className="text-right">
-                            <button
-                                type="submit"
-                                className="inline-block px-6 py-2 text-white bg-gray-600 rounded-lg shadow-md hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2"
-                            >
-                                บันทึกข้อมูล
-                            </button>
-                        </div>
+                        <button type="submit" className={`${PRIMARY_BUTTON} w-full px-5 sm:w-auto`}>
+                            บันทึกข้อมูล
+                        </button>
                     </form>
-
-                    {/* File Upload Section */}
-                    <div className={`${CARD} p-4 sm:p-6 space-y-4`}>
-                        {profileImage && imageDimensions && (
-                            <Image
-                                src={profileImage}
-                                alt="Profile"
-                                width={200}
-                                height={200}
-                                className="w-24 mx-auto"
-                            />
-                        )}
-                        <input
-                            type="file"
-                            onChange={handleImageChange}
-                            className="block w-full text-sm text-gray-500 file:me-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold
-                                file:bg-gray-600 file:text-white
-                                hover:file:bg-gray-700"
-        
-                        />
-                    </div>
                 </div>
             </div>
         </section>

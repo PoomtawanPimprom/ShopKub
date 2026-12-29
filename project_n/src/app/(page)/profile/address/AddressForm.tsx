@@ -2,6 +2,8 @@ import { DialogClose } from "@/app/components/ui/dialog";
 import { FieldErrors } from "@/app/component/formErrors";
 import Input from "@/app/component/Input";
 import {
+  FIELD_ERROR,
+  FIELD_LABEL,
   OUTLINE_BUTTON,
   PRIMARY_BUTTON,
   TEXT_INPUT,
@@ -12,10 +14,6 @@ import { ThaiAddressState } from "./useThaiAddress";
 
 export const DEFAULT_ADDRESS_STATUS_ID = 2;
 export const NORMAL_ADDRESS_STATUS_ID = 1;
-
-const LABEL_CLASS_NAME =
-  "block text-sm font-medium text-gray-700 dark:text-gray-300";
-const INPUT_CLASS_NAME = `${TEXT_INPUT} mt-2 block w-full`;
 
 interface AddressFormProps {
   addressData: userAddressInterface;
@@ -54,14 +52,14 @@ function LocationSelect({
   return (
     <>
       <div>
-        <label htmlFor={label} className={cn(LABEL_CLASS_NAME, labelClassName)}>
+        <label htmlFor={label} className={cn(FIELD_LABEL, labelClassName)}>
           {label}
         </label>
         <select
           id={label}
           value={value ?? ""}
           onChange={onChange}
-          className={INPUT_CLASS_NAME}
+          className={`${TEXT_INPUT} w-full`}
         >
           <option value="">เลือก...</option>
           {options.map((item) => (
@@ -72,9 +70,7 @@ function LocationSelect({
         </select>
       </div>
       {error && (
-        <p className="text-sm text-red-500 mt-1 animate-fade-in">
-          {error.message}
-        </p>
+        <p className={FIELD_ERROR}>{error.message}</p>
       )}
     </>
   );
@@ -94,12 +90,11 @@ export default function AddressForm({
     <div>
       <Input
         label={label}
-        labelClassName={cn(LABEL_CLASS_NAME, labelClassName)}
+        labelClassName={labelClassName}
         required={required}
         name={name}
         value={addressData[name]}
         onChange={(e) => onChange({ [name]: e.target.value })}
-        inputClassName={INPUT_CLASS_NAME}
         placeholder={label}
         type=""
         error={error?.[name]}

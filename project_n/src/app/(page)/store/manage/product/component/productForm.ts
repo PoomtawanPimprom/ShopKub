@@ -1,8 +1,12 @@
-import { FieldErrors, getFieldErrors } from "@/app/component/formErrors";
+import {
+  FieldErrors,
+  getErrorMessage,
+  getFieldErrors,
+} from "@/app/component/formErrors";
 import { toast } from "@/hooks/use-toast";
 
 export const MAX_PRODUCT_IMAGES = 5;
-export const TOO_MANY_IMAGES_MESSAGE = `สามารถอัพโหลดรูปได้สูงสุด ${MAX_PRODUCT_IMAGES} รูปเท่านั้น`;
+export const TOO_MANY_IMAGES_MESSAGE = `ใส่ได้ไม่เกิน ${MAX_PRODUCT_IMAGES} รูป`;
 
 /** An inventory row while it is being edited. */
 export interface InventoryRow {
@@ -27,23 +31,19 @@ export const updateInventoryRowAt = (
   value: string
 ) => rows.map((row, i) => (i === index ? { ...row, [field]: value } : row));
 
-/** Shows the toasts for a failed submit and returns its field errors, if any. */
+/** Shows why a submit failed and returns its field errors, if any. */
 export function reportProductFormError(
   error: unknown
 ): FieldErrors | undefined {
   console.error("Error uploading or submitting data", error);
-  toast({
-    description:
-      error instanceof Error ? error.message : "An unexpected error occurred.",
-  });
-
   const fieldErrors = getFieldErrors(error);
-  if (fieldErrors?.inventory) {
-    toast({
-      description:
-        fieldErrors.inventory.message || String(fieldErrors.inventory),
-      variant: "destructive",
-    });
-  }
+  const message = fieldErrors
+    ? (fieldErrors.inventory?.message ??
+      "ข้อมูลยังไม่ครบหรือไม่ถูกต้อง ดูข้อความสีแดงในฟอร์ม")
+    : getErrorMessage(error);
+  toast({
+    variant: "destructive",
+    description: message || "บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง",
+  });
   return fieldErrors;
 }

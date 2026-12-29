@@ -1,11 +1,27 @@
 "use client";
+import Avatar from "@/app/component/Avatar";
+import ChoiceButtons from "@/app/component/ChoiceButtons";
+import {
+  CARD,
+  DANGER_BUTTON,
+  OUTLINE_BUTTON,
+} from "@/app/component/styles";
 import { reivewInterface } from "@/app/interface/reviewInterface";
 import { deleteReviewById } from "@/app/service/review/service";
 import { deleteUploadedImage } from "@/lib/firebase/firebase";
-import { Image, MessageSquare, MoreVertical, Trash2 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { formatThaiDate } from "@/lib/format";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+
+type FilterType = "all" | "withImages" | "withoutImages";
+
+const FILTERS: { value: FilterType; label: string }[] = [
+  { value: "all", label: "ทั้งหมด" },
+  { value: "withImages", label: "มีรูปภาพ" },
+  { value: "withoutImages", label: "ไม่มีรูปภาพ" },
+];
 
 type prop = {
   reviewByProductId: reivewInterface[];
@@ -16,20 +32,17 @@ export default function ShowComment({ reviewByProductId }: prop) {
   const router = useRouter()
   const userId = Number(session?.user.id);
 
-  const [openMenuId, setOpenMenuId] = useState<number | null>(null);
-  const [filterType, setFilterType] = useState<
-    "all" | "withImages" | "withoutImages"
-  >("all");
+  const { toast } = useToast();
+  const [confirmingId, setConfirmingId] = useState<number | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [filterType, setFilterType] = useState<FilterType>("all");
 
   if (reviewByProductId.length === 0) {
     return <></>;
   }
 
-  const handleOpenMenu = (reviewId: number) => {
-    setOpenMenuId(openMenuId === reviewId ? null : reviewId);
-  };
-
   const handleDeleteReview = async (review: reivewInterface) => {
+    setIsDeleting(true);
     try {
       //check if the review have images
       if (review.images && Object.keys(review.images).length > 0) {
@@ -40,10 +53,16 @@ export default function ShowComment({ reviewByProductId }: prop) {
       }
 
       await deleteReviewById(review.id);
-      setOpenMenuId(null);
+      setConfirmingId(null);
       router.refresh();
     } catch (error) {
       console.error("Failed to delete review:", error);
+      toast({
+        variant: "destructive",
+        description: "ลบรีวิวไม่สำเร็จ ลองใหม่อีกครั้ง",
+      });
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -77,110 +96,78 @@ export default function ShowComment({ reviewByProductId }: prop) {
   });
 
   return (
-    <>
-      {/* Filter buttons */}
-      <div className="mx-auto border p-2 rounded-xl w-[600px] space-y-2">
-        <div className="flex  gap-2 ">
-          <button
-            onClick={() => setFilterType("all")}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-colors ${
-              filterType === "all"
-                ? "bg-blue-500 text-white"
-                : "bg-gray-100 hover:bg-gray-200"
-            }`}
-          >
-            <MessageSquare className="w-4 h-4" />
-            ทั้งหมด
-          </button>
-          <button
-            onClick={() => setFilterType("withImages")}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-colors ${
-              filterType === "withImages"
-                ? "bg-blue-500 text-white"
-                : "bg-gray-100 hover:bg-gray-200"
-            }`}
-          >
-            <Image className="w-4 h-4" />
-            มีรูปภาพ
-          </button>
-          <button
-            onClick={() => setFilterType("withoutImages")}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-colors ${
-              filterType === "withoutImages"
-                ? "bg-blue-500 text-white"
-                : "bg-gray-100 hover:bg-gray-200"
-            }`}
-          >
-            <MessageSquare className="w-4 h-4" />
-            ไม่มีรูปภาพ
-          </button>
-        </div>
-      </div>
+    <section className={`${CARD} p-4 sm:p-6`}>
+      <h2 className="mb-3 text-xl font-bold">
+        รีวิวทั้งหมด {reviewByProductId.length} รีวิว
+      </h2>
+      <ChoiceButtons
+        label="กรองรีวิว"
+        options={FILTERS}
+        value={filterType}
+        onChange={setFilterType}
+      />
 
-      {/* Show filtered comments */}
-      <div className="mx-auto border p-2 rounded-xl w-[600px] space-y-2">
-        {filteredReviews.map((review) => {
-          const imageUrls = getImageUrls(review.images);
-
-          return (
-            <div
-              key={review.id}
-              className="flex flex-col rounded-lg border p-4 gap-2"
-            >
-              <div className="flex justify-between items-start">
-                <div className="flex gap-2 items-center">
-                  {review.user?.profile ? (
-                    <img
-                      src={review.user.profile}
-                      alt="Profile"
-                      className="w-8 h-8 rounded-full object-cover"
-                    />
-                  ) : (
-                    <div className="p-2 bg-red-300 rounded-full w-8 h-8" />
-                  )}
-                  <div className="font-bold text-2xl">{review.user?.name}</div>
-                </div>
-
-                {review.userId === userId && (
-                  <div className="relative">
-                    <button
-                      onClick={() => handleOpenMenu(review.id)}
-                      className="p-1 hover:bg-gray-100 rounded-full transition-colors"
-                    >
-                      <MoreVertical className="w-5 h-5 text-gray-500" />
-                    </button>
-                    {openMenuId === review.id && (
-                      <div className="absolute right-0 mt-1 w-36 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-10">
-                        <button
-                          onClick={() => handleDeleteReview(review)}
-                          className="w-full px-4 py-2 text-left text-sm text-red-600 hover:bg-gray-50 flex items-center gap-2"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                          ลบรีวิวนี้
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
+      {filteredReviews.length === 0 && (
+        <p className="py-8 text-center text-gray-600 dark:text-gray-400">
+          ไม่มีรีวิวแบบนี้
+        </p>
+      )}
+      <ul className="-mb-4 mt-1 divide-y dark:divide-zinc-700">
+        {filteredReviews.map((review) => (
+          <li key={review.id} className="flex gap-3 py-4">
+            <Avatar src={review.user?.profile} className="h-11 w-11" />
+            <div className="min-w-0 flex-1">
+              <p className="break-words font-semibold">{review.user?.name}</p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">
+                {formatThaiDate(review.createdAt)}
+              </p>
+              <p className="mt-1 break-words text-gray-700 dark:text-gray-300">
+                {review.comment}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2 empty:hidden">
+                {getImageUrls(review.images).map((imageUrl, index) => (
+                  <img
+                    key={imageUrl}
+                    src={imageUrl}
+                    alt={`รูปรีวิวที่ ${index + 1}`}
+                    className="h-24 w-24 rounded-lg object-cover"
+                  />
+                ))}
               </div>
-              <div className="flex p-2 border rounded-lg">{review.comment}</div>
-              {imageUrls.length > 0 && (
-                <div className="grid grid-cols-5 gap-2">
-                  {imageUrls.map((imageUrl, index) => (
-                    <div key={index} className="relative aspect-square">
-                      <img
-                        src={imageUrl}
-                        alt={`Review image ${index + 1}`}
-                        className="absolute inset-0 w-full h-full object-cover rounded-lg"
-                      />
-                    </div>
-                  ))}
-                </div>
-              )}
+              {review.userId === userId &&
+                (confirmingId === review.id ? (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      autoFocus
+                      disabled={isDeleting}
+                      onClick={() => handleDeleteReview(review)}
+                      className={`${DANGER_BUTTON} px-5`}
+                    >
+                      ยืนยันลบรีวิว
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isDeleting}
+                      onClick={() => setConfirmingId(null)}
+                      className={`${OUTLINE_BUTTON} px-5`}
+                    >
+                      ไม่ลบ
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingId(review.id)}
+                    className="min-h-[44px] pr-2 font-medium text-red-700 underline-offset-4 hover:underline dark:text-red-400"
+                  >
+                    ลบรีวิวนี้
+                  </button>
+                ))}
             </div>
-          );
-        })}
-      </div>
-    </>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

@@ -1,101 +1,82 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import WithdrawalDialog from "./WithdrawalDialog";
+import { useEffect, useState } from "react";
+import { PRIMARY_BUTTON } from "@/app/component/styles";
 import { getAmountByStoreId } from "@/app/service/withdrawal-request/service";
+import { formatBaht } from "@/lib/format";
+import WithdrawalDialog from "./WithdrawalDialog";
+
+const WITHDRAWABLE_SHARE = 0.8;
+const MIN_WITHDRAWAL = 1000;
 
 interface prop {
-  storeId: number ;
+  storeId: number;
 }
 
 export default function WithdrawalCard({ storeId }: prop) {
-  const [actualBalance, setActualBalance] = useState(0);
-  const [withdrawableAmount, setWithdrawableAmount] = useState(0);
-  const [canWithdraw, setCanWithdraw] = useState(false);
+  const [balance, setBalance] = useState<number | null>(null);
+  const [hasFailed, setHasFailed] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  const fecthData = async () => {
-    const balance = await getAmountByStoreId(storeId);
-
-    setActualBalance(balance.amount);
-
-    const withdrawable = balance.amount * 0.8;
-    setWithdrawableAmount(withdrawable);
-
-    setCanWithdraw(withdrawable >= 1000);
+  const fetchData = async () => {
+    try {
+      const { amount } = await getAmountByStoreId(storeId);
+      setBalance(amount);
+    } catch (error) {
+      console.error("Error fetching the balance:", error);
+      setHasFailed(true);
+    }
   };
 
-  // สมมติว่าเราดึงข้อมูลจาก API
   useEffect(() => {
-    fecthData();
+    fetchData();
   }, []);
 
-  const openWithdrawalDialog = () => {
-    if (!canWithdraw) return;
-    setDialogOpen(true);
-  };
+  if (balance === null) {
+    return (
+      <p role="status" className="py-12 text-center text-lg text-gray-600 dark:text-gray-400">
+        {hasFailed ? "โหลดยอดเงินไม่สำเร็จ ลองเปิดหน้านี้ใหม่" : "กำลังโหลด..."}
+      </p>
+    );
+  }
+
+  const withdrawableAmount = balance * WITHDRAWABLE_SHARE;
+  const canWithdraw = withdrawableAmount >= MIN_WITHDRAWAL;
 
   const handleWithdrawalSuccess = () => {
     setDialogOpen(false);
+    fetchData();
   };
 
   return (
-    <div className="w-full max-w-md ">
-      <div className="bg-white rounded-xl shadow-lg overflow-hidden">
-        <div className="bg-blue-600 p-6 text-white">
-          <h1 className="text-2xl font-bold text-center ">บริการเบิกเงิน</h1>
-        </div>
+    <div className="mt-4 max-w-md">
+      <p className="text-gray-600 dark:text-gray-400">ยอดที่เบิกได้</p>
+      <p className="text-4xl font-bold tabular-nums">
+        {formatBaht(withdrawableAmount)}
+      </p>
+      <p className="mt-1 text-gray-600 dark:text-gray-400">
+        คิดเป็น 80% ของรายได้ {formatBaht(balance)}
+      </p>
 
-        <div className="p-6 dark:bg-zinc-800">
-          <div className="mb-6">
-            <p className="text-gray-600 text-sm mb-2 dark:text-zinc-200 ">
-              ยอดเงินที่สามารถเบิกได้
-            </p>
-            <div className="text-3xl font-bold text-center text-blue-700 dark:text-blue-500">
-              {withdrawableAmount.toLocaleString("th-TH", {
-                minimumFractionDigits: 2,
-              })}{" "}
-              บาท
-            </div>
-            <p className="text-gray-500 text-xs text-center mt-1 dark:text-zinc-400">
-              (80% ของยอดเงินจริง {actualBalance.toLocaleString("th-TH")} บาท)
-            </p>
-          </div>
+      <button
+        type="button"
+        onClick={() => setDialogOpen(true)}
+        disabled={!canWithdraw}
+        aria-describedby={canWithdraw ? undefined : "withdrawal-minimum"}
+        className={`${PRIMARY_BUTTON} mt-6 w-full`}
+      >
+        เบิกเงิน
+      </button>
+      {!canWithdraw && (
+        <p id="withdrawal-minimum" className="mt-2">
+          เบิกได้เมื่อยอดที่เบิกได้ถึง {formatBaht(MIN_WITHDRAWAL)}
+        </p>
+      )}
 
-          <div className="mt-8">
-            <button
-              onClick={openWithdrawalDialog}
-              disabled={!canWithdraw}
-              className={`w-full py-3 px-4 rounded-lg font-medium text-white transition duration-200 ${
-                canWithdraw
-                  ? "bg-blue-600 hover:bg-blue-700"
-                  : "bg-gray-400 cursor-not-allowed"
-              }`}
-            >
-              เบิกเงิน
-            </button>
-
-            {!canWithdraw && withdrawableAmount > 0 && (
-              <p className="text-red-500 text-sm text-center mt-2">
-                ไม่สามารถเบิกเงินได้ เนื่องจากยอดเงินต้องไม่น้อยกว่า 1,000 บาท
-              </p>
-            )}
-          </div>
-        </div>
-
-        <div className="bg-gray-50 dark:bg-zinc-800 p-4 border-t">
-          <p className="text-xs text-gray-500 text-center">
-            หากมีข้อสงสัยเกี่ยวกับการเบิกเงิน กรุณาติดต่อฝ่ายบริการลูกค้า
-          </p>
-        </div>
-      </div>
-
-      {/* Dialog Component */}
       <WithdrawalDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
-        onClose={handleWithdrawalSuccess}
-        withdrawableAmount={withdrawableAmount}
+        onSuccess={handleWithdrawalSuccess}
         storeId={storeId}
         amount={withdrawableAmount}
       />

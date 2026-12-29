@@ -1,13 +1,7 @@
 "use client";
 
-import { SIDE_MENU_PAGE } from "@/app/component/styles";
+import Link from "next/link";
 import { use, useEffect, useState } from "react";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/app/components/ui/card";
 import {
   BarChart,
   Bar,
@@ -15,25 +9,16 @@ import {
   YAxis,
   Tooltip,
   ResponsiveContainer,
-  Legend,
+  CartesianGrid,
 } from "recharts";
 import { getInfomationForDashboardByStoreID } from "@/app/service/store/service";
-import {
-  ShoppingBag,
-  Package,
-  TrendingUp,
-  AlertTriangle,
-  LoaderIcon,
-} from "lucide-react";
-import StoreSideBar from "../../StoreSideBar";
+import { formatBaht, formatThaiDate, formatVariant } from "@/lib/format";
+import StorePage from "../../StorePage";
 import { useSession } from "next-auth/react";
 
-const options: Intl.DateTimeFormatOptions = {
-  weekday: "long",
-  year: "numeric",
-  month: "long",
-  day: "numeric",
-};
+const BOX = "min-w-0 rounded-lg border p-4 dark:border-zinc-700";
+const MAX_LOW_STOCK_ROWS = 8;
+const AXIS_TEXT = { fontSize: 14, fill: "currentColor" };
 
 interface DashboardData {
   totalRevenue: number;
@@ -42,9 +27,35 @@ interface DashboardData {
   lowStockProducts: {
     id: number;
     quantity: number;
+    size?: string | null;
+    color?: string | null;
     product: { name: string };
   }[];
   salesData: { createdAt: string; _sum: { total: number } }[];
+}
+
+function QuantityList({
+  rows,
+  emptyText,
+}: {
+  rows: { name: string; quantity: number }[];
+  emptyText: string;
+}) {
+  if (rows.length === 0) {
+    return <p className="mt-2 text-gray-600 dark:text-gray-400">{emptyText}</p>;
+  }
+  return (
+    <ul className="mt-1 divide-y dark:divide-zinc-700">
+      {rows.map(({ name, quantity }, index) => (
+        <li key={index} className="flex justify-between gap-4 py-2">
+          <span className="min-w-0 break-words">{name}</span>
+          <span className="shrink-0 font-semibold tabular-nums">
+            {quantity} ชิ้น
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 export default function Dashboard(props: { params: Promise<{ id: number }> }) {
@@ -76,159 +87,136 @@ export default function Dashboard(props: { params: Promise<{ id: number }> }) {
     fetchdata();
   }, []);
 
-  const chartData = data.salesData.map((item) => ({
-    date: new Date(item.createdAt).toLocaleDateString("th-TH", options),
-    revenue: item._sum.total,
+  // The API lists every order time, so orders of the same day are added up here.
+  const revenueByDay = new Map<string, number>();
+  [...data.salesData]
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .forEach(({ createdAt, _sum }) => {
+      const day = formatThaiDate(createdAt);
+      revenueByDay.set(day, (revenueByDay.get(day) ?? 0) + (_sum.total ?? 0));
+    });
+  const chartData = Array.from(revenueByDay, ([date, revenue]) => ({
+    date,
+    revenue,
   }));
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-screen">
-        <LoaderIcon className="w-8 h-8 animate-spin text-blue-500" />
-      </div>
+      <StorePage storeId={storeID} title="แดชบอร์ด">
+        <p
+          role="status"
+          className="py-12 text-center text-lg text-gray-600 dark:text-gray-400"
+        >
+          กำลังโหลด...
+        </p>
+      </StorePage>
     );
   }
 
   return (
-    <div className={SIDE_MENU_PAGE}>
-      <StoreSideBar storeId={storeID.toString()} />
-      <div className="w-full flex-1 min-w-0 flex flex-col">
-        <div className="px-6 pt-4">
-          <p className="text-4xl font-bold text-accent-foreground">แดชบอร์ด</p>
+    <StorePage storeId={storeID} title="แดชบอร์ด">
+      <dl className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div className={BOX}>
+          <dt className="text-gray-600 dark:text-gray-400">ยอดขายรวม</dt>
+          <dd className="text-3xl font-bold tabular-nums">
+            {formatBaht(data.totalRevenue ?? 0)}
+          </dd>
         </div>
-        <div className="grid gap-6 p-6  ">
-          {/* แถว Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            <Card className="hover:shadow-lg transition-shadow">
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm lg:text-xl font-medium text-accent-foreground">
-                  ยอดขายรวม
-                </CardTitle>
-                <ShoppingBag className="w-4 h-4 text-blue-500" />
-              </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-bold text-blue-600">
-                  ฿{data.totalRevenue.toLocaleString()}
-                </p>
-                <p className="text-xs text-gray-500 mt-1">
-                  ยอดขายทั้งหมดของร้าน
-                </p>
-              </CardContent>
-            </Card>
+        <div className={BOX}>
+          <dt className="text-gray-600 dark:text-gray-400">จำนวนคำสั่งซื้อ</dt>
+          <dd className="text-3xl font-bold tabular-nums">
+            {data.totalOrders.toLocaleString("en-US")}
+          </dd>
+        </div>
+      </dl>
 
-            <Card className="hover:shadow-lg transition-shadow">
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm lg:text-xl font-medium text-accent-foreground ">
-                  จำนวนออเดอร์
-                </CardTitle>
-                <Package className="w-4 h-4 text-purple-500" />
-              </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-bold text-purple-600">
-                  {data.totalOrders}
-                </p>
-                <p className="text-xs text-gray-500 mt-1">
-                  จำนวนออเดอร์ทั้งหมด
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card className="hover:shadow-lg transition-shadow">
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm lg:text-xl font-medium text-accent-foreground">
-                  สินค้าขายดี
-                </CardTitle>
-                <TrendingUp className="w-4 h-4 text-green-500" />
-              </CardHeader>
-              <CardContent>
-                <ul className="space-y-2">
-                  {data.bestSellingProductsWithNames.map((item, index) => (
-                    <li key={index} className="flex items-center text-sm">
-                      <span className="w-6 h-6 flex items-center font-semibold justify-center bg-green-100 text-green-600 rounded-full mr-2 text-xs">
-                        {index + 1}
-                      </span>
-                      <span className="text-gray-600">{item.name}</span>
-                      <span className="ml-auto font-medium text-green-600">
-                        {item._sum.quantity} ชิ้น
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
-
-            <Card className="hover:shadow-lg transition-shadow">
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm lg:text-xl font-medium text-accent-foreground">
-                  สินค้าใกล้หมด
-                </CardTitle>
-                <AlertTriangle className="w-4 h-4 text-red-500" />
-              </CardHeader>
-              <CardContent>
-                <ul className="space-y-2">
-                  {data.lowStockProducts.map((item) => (
-                    <li
-                      key={item.id}
-                      className="flex items-center text-sm bg-red-50 rounded-lg p-2"
-                    >
-                      <span className="w-2 h-2 bg-red-400 rounded-full mr-2" />
-                      <span className="text-gray-600">{item.product.name}</span>
-                      <span className="ml-auto font-medium text-red-600">
-                        {item.quantity} ชิ้น
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
+      <section className={`${BOX} mt-4`}>
+        <h2 className="text-lg font-bold">ยอดขายรายวัน</h2>
+        {chartData.length === 0 ? (
+          <p className="py-8 text-center text-gray-600 dark:text-gray-400">
+            ยังไม่มียอดขาย
+          </p>
+        ) : (
+          <div className="mt-4 text-gray-600 dark:text-gray-400">
+            <ResponsiveContainer width="100%" height={300}>
+              <BarChart data={chartData} margin={{ left: 0, right: 0 }}>
+                <CartesianGrid
+                  vertical={false}
+                  stroke="currentColor"
+                  strokeOpacity={0.2}
+                />
+                <XAxis
+                  dataKey="date"
+                  tick={AXIS_TEXT}
+                  tickLine={false}
+                  stroke="currentColor"
+                />
+                <YAxis
+                  width={72}
+                  tick={AXIS_TEXT}
+                  tickLine={false}
+                  axisLine={false}
+                  tickFormatter={formatBaht}
+                />
+                <Tooltip
+                  cursor={{ fill: "currentColor", fillOpacity: 0.1 }}
+                  contentStyle={{
+                    backgroundColor: "hsl(var(--popover))",
+                    color: "hsl(var(--popover-foreground))",
+                    border: "1px solid hsl(var(--border))",
+                    borderRadius: "8px",
+                  }}
+                  itemStyle={{ color: "inherit" }}
+                  formatter={(value) => [formatBaht(Number(value)), "ยอดขาย"]}
+                />
+                <Bar
+                  dataKey="revenue"
+                  name="ยอดขาย"
+                  fill="hsl(var(--brand))"
+                  maxBarSize={64}
+                  radius={[4, 4, 0, 0]}
+                />
+              </BarChart>
+            </ResponsiveContainer>
           </div>
+        )}
+      </section>
 
-          {/* กราฟยอดขาย */}
-          <Card className="hover:shadow-lg transition-shadow">
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="text-lg font-semibold">
-                แนวโน้มยอดขาย
-              </CardTitle>
-              
-            </CardHeader>
-            <CardContent>
-              <ResponsiveContainer width="100%" height={400}>
-                <BarChart data={chartData}>
-                  <XAxis
-                    dataKey="date"
-                    tick={{ fontSize: 12 }}
-                    tickLine={{ stroke: "#E5E7EB" }}
-                  />
-                  <YAxis
-                    tick={{ fontSize: 12 }}
-                    tickLine={{ stroke: "#E5E7EB" }}
-                    tickFormatter={(value) => `฿${value.toLocaleString()}`}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "white",
-                      border: "1px solid #E5E7EB",
-                      borderRadius: "8px",
-                      padding: "12px",
-                    }}
-                    formatter={(value) => [
-                      `฿${value.toLocaleString()}`,
-                      "ยอดขาย",
-                    ]}
-                  />
-                  <Legend />
-                  <Bar
-                    dataKey="revenue"
-                    fill="#4F46E5"
-                    radius={[4, 4, 0, 0]}
-                    name="ยอดขาย"
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-        </div>
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <section className={BOX}>
+          <h2 className="text-lg font-bold">สินค้าขายดี</h2>
+          <QuantityList
+            rows={data.bestSellingProductsWithNames.map((item) => ({
+              name: item.name,
+              quantity: item._sum.quantity,
+            }))}
+            emptyText="ยังไม่มีสินค้าที่ขายได้"
+          />
+        </section>
+        <section className={BOX}>
+          <h2 className="text-lg font-bold">สินค้าใกล้หมด</h2>
+          <QuantityList
+            rows={[...data.lowStockProducts]
+              .sort((a, b) => a.quantity - b.quantity)
+              .slice(0, MAX_LOW_STOCK_ROWS)
+              .map((item) => ({
+                name: [item.product.name, formatVariant(item)]
+                  .filter(Boolean)
+                  .join(" "),
+                quantity: item.quantity,
+              }))}
+            emptyText="ไม่มีสินค้าใกล้หมด"
+          />
+          {data.lowStockProducts.length > MAX_LOW_STOCK_ROWS && (
+            <Link
+              href={`/store/manage/inventory/${storeID}`}
+              className="inline-flex min-h-[44px] items-center font-medium text-brand underline-offset-4 hover:underline"
+            >
+              ดูคลังสินค้าทั้งหมด
+            </Link>
+          )}
+        </section>
       </div>
-    </div>
+    </StorePage>
   );
 }
