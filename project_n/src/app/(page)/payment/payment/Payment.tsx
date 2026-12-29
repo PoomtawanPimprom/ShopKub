@@ -17,12 +17,12 @@ import {
   UpdatePaymentStatusWhenChecked,
 } from "@/app/service/(payment)/service";
 import { useToast } from "@/hooks/use-toast";
-import {
-  deleteUploadedImage,
-  genarateImageName,
-  uploadImageToFirebase,
-} from "@/lib/firebase/firebase";
 import { formatBaht } from "@/lib/format";
+import {
+  deleteUploadedImages,
+  IMAGE_ACCEPT,
+  uploadImage,
+} from "@/lib/uploads/client";
 
 type prop = {
   orderDetailId: number;
@@ -117,10 +117,8 @@ export default function Payment({
       setStatus("paying");
       setError(null);
 
-      //upload image to firebase
-      const imagename = genarateImageName();
-      const upload = await uploadImageToFirebase(image, imagename, "slip");
-      url = upload.downloadURL;
+      //upload the slip
+      url = await uploadImage("slip", image);
 
       //create payment
       const createPayment = await CreatePayment({
@@ -143,7 +141,8 @@ export default function Payment({
       console.error("Error submitting payment:", error);
       setStatus("ready");
       setError(getErrorMessage(error) || "ชำระเงินไม่สำเร็จ ลองอีกครั้ง");
-      if (url) await deleteUploadedImage("slip", url);
+      // The server keeps a slip whose transfer was accepted.
+      await deleteUploadedImages([url]);
     }
   };
 
@@ -236,7 +235,7 @@ export default function Payment({
                 </>
               )}
               <input
-                accept="image/*"
+                accept={IMAGE_ACCEPT}
                 name="slip"
                 type="file"
                 className="sr-only"

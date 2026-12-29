@@ -27,7 +27,13 @@ function useImageInput(inputId: string, initialFile: SelectedFile) {
     if (input) input.value = "";
   };
 
-  return { inputId, file, preview, setPreview, handleFileChange, handleRemove };
+  /** Shows the image saved in the store, dropping any picked file. */
+  const showSaved = (url: string | null | undefined) => {
+    setFile(null);
+    setPreview(url);
+  };
+
+  return { inputId, file, preview, showSaved, handleFileChange, handleRemove };
 }
 
 export type StoreImageInput = ReturnType<typeof useImageInput>;
@@ -36,7 +42,7 @@ export type StoreImageInput = ReturnType<typeof useImageInput>;
  * State of the logo and background image inputs of the store forms.
  *
  * An input is only offered while its file is `null` and it has no preview, so
- * passing `undefined` hides the background input until its image is removed.
+ * passing `undefined` hides the background input until `showSaved` is called.
  */
 export function useStoreImages(initialBackgroundFile: SelectedFile) {
   const logo = useImageInput("image-logo", null);

@@ -3,17 +3,9 @@ import { PRIMARY_BUTTON } from "@/app/component/styles";
 import { FieldErrors } from "@/app/component/formErrors";
 import { CreateProduct } from "@/app/service/product/service";
 import { useToast } from "@/hooks/use-toast";
-import { storage } from "@/lib/firebase/firebase";
+import { deleteUploadedImages, uploadImages } from "@/lib/uploads/client";
 import { productSchema, validateWithZod } from "@/lib/zod/Schema";
-import {
-  deleteObject,
-  getDownloadURL,
-  ref,
-  StorageReference,
-  uploadBytes,
-} from "firebase/storage";
 import { useMemo, useState, use } from "react";
-import { v4 } from "uuid";
 import StorePage from "../../../StorePage";
 import { useRouter } from "next/navigation";
 import InventoryRows from "../../component/InventoryRows";
@@ -28,22 +20,6 @@ import {
   TOO_MANY_IMAGES_MESSAGE,
   updateInventoryRowAt,
 } from "../../component/productForm";
-
-interface UploadedImage {
-  url: string;
-  ref: StorageReference; // เก็บ reference สำหรับลบ
-}
-
-const deleteProductImages = (images: UploadedImage[]) =>
-  Promise.all(
-    images.map(async ({ ref }) => {
-      try {
-        await deleteObject(ref);
-      } catch (deleteError) {
-        console.error("Error deleting file:", ref.fullPath, deleteError);
-      }
-    })
-  );
 
 const CreateProductPage = (props: { params: Promise<{ storeId: number }> }) => {
   const params = use(props.params);
@@ -101,16 +77,9 @@ const CreateProductPage = (props: { params: Promise<{ storeId: number }> }) => {
     setInventory((prev) => updateInventoryRowAt(prev, index, field, value));
   };
 
-  const uploadProductImage = async (image: File): Promise<UploadedImage> => {
-    const storageRef = ref(storage, `products/${storeId}/${v4()}`);
-    await uploadBytes(storageRef, image);
-    const url = await getDownloadURL(storageRef);
-    return { url, ref: storageRef };
-  };
-
   const onSubmitCreateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
-    let uploadedImages: UploadedImage[] = [];
+    let uploadedUrls: string[] = [];
     try {
       setLoading(true);
       setError(null);
@@ -118,7 +87,7 @@ const CreateProductPage = (props: { params: Promise<{ storeId: number }> }) => {
         setErrorImage("เลือกรูปสินค้าอย่างน้อย 1 รูป");
         return;
       }
-      uploadedImages = await Promise.all(images.map(uploadProductImage));
+      uploadedUrls = await uploadImages("products", images);
 
       const data = {
         name,
@@ -127,7 +96,7 @@ const CreateProductPage = (props: { params: Promise<{ storeId: number }> }) => {
         storeID: Number(storeId),
         // { image1: url, image2: url, ... }
         image: Object.fromEntries(
-          uploadedImages.map(({ url }, index) => [`image${index + 1}`, url])
+          uploadedUrls.map((url, index) => [`image${index + 1}`, url])
         ),
         inventory,
       };
@@ -139,7 +108,7 @@ const CreateProductPage = (props: { params: Promise<{ storeId: number }> }) => {
       });
       router.push(`/store/manage/inventory/${storeId}`);
     } catch (error) {
-      await deleteProductImages(uploadedImages);
+      await deleteUploadedImages(uploadedUrls);
 
       const fieldErrors = reportProductFormError(error);
       if (fieldErrors) setError(fieldErrors);

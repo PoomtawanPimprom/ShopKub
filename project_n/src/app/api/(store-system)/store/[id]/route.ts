@@ -22,28 +22,30 @@ export const PUT = withErrorHandler<{ id: string }>(async (request, { id }) => {
     imageBgFileName,
   } = await request.json();
 
-  // NOTE: this rejects names that no store uses yet, although the message says "already used".
   const storeWithName = await prisma.store.findUnique({
     where: { name },
-    select: { name: true },
+    select: { id: true },
   });
-  if (!storeWithName) {
+  if (storeWithName && storeWithName.id !== Number(id)) {
     return NextResponse.json(
       { succes: false, message: "ชื่อร้านนี้ถูกใช้แล้ว" },
       { status: 400 }
     );
   }
 
-  // Images are only replaced when both the logo and the background are sent.
-  const hasAllImages =
-    imageLogoURL && imageLogoFileName && imageBackgroundURL && imageBgFileName;
-  const images = hasAllImages
-    ? { imageLogoURL, imageLogoFileName, imageBackgroundURL, imageBgFileName }
-    : {};
+  // An image that is not sent stays as it is.
+  const logo =
+    imageLogoURL && imageLogoFileName
+      ? { imageLogoURL, imageLogoFileName }
+      : {};
+  const background =
+    imageBackgroundURL && imageBgFileName
+      ? { imageBackgroundURL, imageBgFileName }
+      : {};
 
   const store = await prisma.store.update({
     where: { id: Number(id) },
-    data: { name, description, ...images },
+    data: { name, description, ...logo, ...background },
   });
   return NextResponse.json(store);
 });

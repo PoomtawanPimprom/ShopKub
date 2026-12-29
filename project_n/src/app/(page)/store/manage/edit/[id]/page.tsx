@@ -10,20 +10,19 @@ import {
 import { storeInterface } from "@/app/interface/storeInterface";
 import { getStoreByID, updateStoreById } from "@/app/service/store/service";
 import { useToast } from "@/hooks/use-toast";
-import { genarateImageName } from "@/lib/firebase/firebase";
+import {
+  deleteUploadedImages,
+  getUploadFileName,
+  uploadImage,
+} from "@/lib/uploads/client";
 import { StoreSchema, validateWithZod } from "@/lib/zod/Schema";
 import { useEffect, useState, use } from "react";
 import StoreDetailFields from "../../../component/StoreDetailFields";
 import StoreImageField from "../../../component/StoreImageField";
-import {
-  deleteStoreImages,
-  discardStoreImages,
-  uploadStoreImages,
-} from "../../../component/storeImageStorage";
 import { useStoreImages } from "../../../component/useStoreImages";
 import StorePage from "../../StorePage";
 
-type FileName = string | null | undefined;
+type ImageUrl = string | null | undefined;
 
 const UpdateStorePage = (props: { params: Promise<{ id: number }> }) => {
   const params = use(props.params);
@@ -37,48 +36,55 @@ const UpdateStorePage = (props: { params: Promise<{ id: number }> }) => {
 
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<FieldErrors | null>(null);
+  const [errorLogo, setErrorLogo] = useState("");
+  const [errorBg, setErrorBg] = useState("");
 
-  // Storage file names of the saved images
-  const [savedLogoFileName, setSavedLogoFileName] = useState<FileName>();
-  const [savedBackgroundFileName, setSavedBackgroundFileName] =
-    useState<FileName>();
+  // Addresses of the saved images
+  const [savedLogo, setSavedLogo] = useState<ImageUrl>();
+  const [savedBackground, setSavedBackground] = useState<ImageUrl>();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const fileNames = {
-      logoFileName: genarateImageName(),
-      backgroundFileName: genarateImageName(),
+    setError(null);
+
+    // A saved image can be replaced but not left out, as when creating a store
+    const logoMissing = savedLogo && !logo.preview;
+    const backgroundMissing = savedBackground && !background.preview;
+    setErrorLogo(logoMissing ? "เลือกรูปโลโก้ร้าน" : "");
+    setErrorBg(backgroundMissing ? "เลือกรูปหน้าปกร้าน" : "");
+    if (logoMissing || backgroundMissing) return;
+
+    // Uploaded but not yet used by the store
+    let uploads: string[] = [];
+    const uploadPicked = async (file: File | null | undefined) => {
+      if (!file) return "";
+      const url = await uploadImage("store", file);
+      uploads.push(url);
+      return url;
     };
 
     try {
       setUploading(true);
-      let logoUrl = "";
-      let backgroundUrl = "";
+      validateWithZod(StoreSchema, { name, description });
 
-      if (logo.file && background.file) {
-        if (savedLogoFileName && savedBackgroundFileName) {
-          await deleteStoreImages({
-            logoFileName: savedLogoFileName,
-            backgroundFileName: savedBackgroundFileName,
-          });
-        }
-        ({ logoUrl, backgroundUrl } = await uploadStoreImages({
-          ...fileNames,
-          logo: logo.file,
-          background: background.file,
-        }));
-      }
-
-      const data = {
+      const newLogo = await uploadPicked(logo.file);
+      const newBackground = await uploadPicked(background.file);
+      const store: storeInterface = await updateStoreById(storeID, {
         name,
         description,
-        imageLogoURL: logo.file ? logoUrl : "",
-        imageLogoFileName: logo.file ? fileNames.logoFileName : "",
-        imageBackgroundURL: background.file ? backgroundUrl : "",
-        imageBgFileName: background.file ? fileNames.backgroundFileName : "",
-      };
-      validateWithZod(StoreSchema, data);
-      await updateStoreById(storeID, data);
+        imageLogoURL: newLogo,
+        imageLogoFileName: getUploadFileName(newLogo),
+        imageBackgroundURL: newBackground,
+        imageBgFileName: getUploadFileName(newBackground),
+      });
+
+      // The old files are only deleted once the store uses the new ones
+      uploads = [];
+      await deleteUploadedImages([
+        newLogo && savedLogo,
+        newBackground && savedBackground,
+      ]);
+      showStore(store);
       toast({
         variant: "success",
         description: "บันทึกข้อมูลร้านแล้ว",
@@ -92,7 +98,7 @@ const UpdateStorePage = (props: { params: Promise<{ id: number }> }) => {
         });
       }
 
-      discardStoreImages(fileNames);
+      await deleteUploadedImages(uploads);
 
       const fieldErrors = getFieldErrors(error);
       if (fieldErrors) setError(fieldErrors);
@@ -101,14 +107,17 @@ const UpdateStorePage = (props: { params: Promise<{ id: number }> }) => {
     }
   };
 
+  const showStore = (store: storeInterface) => {
+    setDescription(store.description);
+    setName(store.name);
+    logo.showSaved(store.imageLogoURL);
+    background.showSaved(store.imageBackgroundURL);
+    setSavedLogo(store.imageLogoURL);
+    setSavedBackground(store.imageBackgroundURL);
+  };
+
   const fetchStoreDataById = async () => {
-    const data: storeInterface = await getStoreByID(storeID);
-    setDescription(data.description);
-    setName(data.name);
-    logo.setPreview(data.imageLogoURL);
-    background.setPreview(data.imageBackgroundURL);
-    setSavedLogoFileName(data.imageLogoFileName);
-    setSavedBackgroundFileName(data.imageBgFileName);
+    showStore(await getStoreByID(storeID));
   };
 
   useEffect(() => {
@@ -128,11 +137,13 @@ const UpdateStorePage = (props: { params: Promise<{ id: number }> }) => {
         <StoreImageField
           label="โลโก้ร้าน"
           image={logo}
+          error={errorLogo}
           className="h-44 w-44"
         />
         <StoreImageField
           label="รูปหน้าปกร้าน"
           image={background}
+          error={errorBg}
           className="aspect-[2/1] w-full"
         />
         <button

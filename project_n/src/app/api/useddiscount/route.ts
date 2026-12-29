@@ -3,12 +3,13 @@ import { requireSelfOrAdmin, requireUser } from "@/lib/api/auth";
 import { jsonError, withErrorHandler } from "@/lib/api/routeHandler";
 import prisma from "@/lib/prisma/db";
 
-// Active coupons that the user (?userId=) has not used yet
+// Active coupons that the user has not used yet: the logged-in user, or ?userId=
 export const GET = withErrorHandler(async (request) => {
   const requestedId = request.nextUrl.searchParams.get("userId");
-  await (requestedId ? requireSelfOrAdmin(requestedId) : requireUser());
-  // NOTE: the coupon page sends no userId, so it lists every active coupon.
-  const userId = Number(requestedId);
+  const user = await (requestedId
+    ? requireSelfOrAdmin(requestedId)
+    : requireUser());
+  const userId = requestedId ? Number(requestedId) : user.id;
 
   const activeCoupons = await prisma.discount.findMany({
     where: { isActive: true },

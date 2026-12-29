@@ -1,6 +1,7 @@
 import RemoveImageButton from "@/app/component/RemoveImageButton";
 import { FIELD_ERROR } from "@/app/component/styles";
 import UploadPrompt from "@/app/component/UploadPrompt";
+import { IMAGE_ACCEPT } from "@/lib/uploads/client";
 import { MAX_PRODUCT_IMAGES } from "./productForm";
 
 interface ProductImagesProps {
@@ -46,7 +47,7 @@ export default function ProductImages({
             <input
               type="file"
               multiple
-              accept="image/*"
+              accept={IMAGE_ACCEPT}
               aria-label="เพิ่มรูปสินค้า"
               className="sr-only"
               onChange={onAdd}
