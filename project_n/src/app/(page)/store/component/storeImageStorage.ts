@@ -6,9 +6,10 @@ import {
 } from "firebase/storage";
 import { storage } from "@/lib/firebase/firebase";
 
-const logoRef = (fileName: string) => ref(storage, `store/logo/${fileName}`);
-const backgroundRef = (fileName: string) =>
-  ref(storage, `store/background/${fileName}`);
+export type StoreImageFolder = "logo" | "background";
+
+const storeImageRef = (folder: StoreImageFolder, fileName: string) =>
+  ref(storage, `store/${folder}/${fileName}`);
 
 interface StoreImageFileNames {
   logoFileName: string;
@@ -20,6 +21,17 @@ interface UploadStoreImagesParams extends StoreImageFileNames {
   background: File;
 }
 
+/** Uploads one store image and returns its download URL. */
+export async function uploadStoreImage(
+  folder: StoreImageFolder,
+  fileName: string,
+  image: File
+) {
+  const imageRef = storeImageRef(folder, fileName);
+  await uploadBytes(imageRef, image);
+  return getDownloadURL(imageRef);
+}
+
 /** Uploads both store images and returns their download URLs. */
 export async function uploadStoreImages({
   logo,
@@ -27,39 +39,30 @@ export async function uploadStoreImages({
   background,
   backgroundFileName,
 }: UploadStoreImagesParams) {
-  const logoStorageRef = logoRef(logoFileName);
-  const backgroundStorageRef = backgroundRef(backgroundFileName);
-
-  await uploadBytes(backgroundStorageRef, background);
-  await uploadBytes(logoStorageRef, logo);
-
-  const logoUrl = await getDownloadURL(logoStorageRef);
-  const backgroundUrl = await getDownloadURL(backgroundStorageRef);
+  const backgroundUrl = await uploadStoreImage(
+    "background",
+    backgroundFileName,
+    background
+  );
+  const logoUrl = await uploadStoreImage("logo", logoFileName, logo);
   return { logoUrl, backgroundUrl };
 }
 
-/** Deletes both store images, rejecting if either cannot be deleted. */
-export async function deleteStoreImages({
-  logoFileName,
-  backgroundFileName,
-}: StoreImageFileNames) {
-  await deleteObject(logoRef(logoFileName));
-  await deleteObject(backgroundRef(backgroundFileName));
+/**
+ * Best-effort removal of an image that no store uses. Not awaited: the file may
+ * not exist, so failures are only logged.
+ */
+export function discardStoreImage(folder: StoreImageFolder, fileName: string) {
+  deleteObject(storeImageRef(folder, fileName)).catch((error) => {
+    console.error("Error deleting store image:", error.message);
+  });
 }
 
-/**
- * Best-effort removal of images uploaded by a submit that failed. Not awaited:
- * the files may not exist yet, so failures are only logged.
- */
+/** Discards both images uploaded by a submit that failed. */
 export function discardStoreImages({
   logoFileName,
   backgroundFileName,
 }: StoreImageFileNames) {
-  [logoRef(logoFileName), backgroundRef(backgroundFileName)].forEach(
-    (imageRef) => {
-      deleteObject(imageRef).catch((error) => {
-        console.error("Error deleting store image:", error.message);
-      });
-    }
-  );
+  discardStoreImage("logo", logoFileName);
+  discardStoreImage("background", backgroundFileName);
 }

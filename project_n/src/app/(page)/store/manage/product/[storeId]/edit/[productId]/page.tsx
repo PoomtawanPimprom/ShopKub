@@ -140,38 +140,45 @@ export default function EditProductPage(props: {
       setLoading(true);
 
       setError(null);
+      setErrorImage("");
+
+      const removedImages = savedImages.filter(
+        (url) => !oldImages.includes(url)
+      );
+      const imagesChanged = newImages.length > 0 || removedImages.length > 0;
+      if (imagesChanged && oldImages.length + newImages.length === 0) {
+        setErrorImage("เลือกรูปสินค้าอย่างน้อย 1 รูป");
+        return;
+      }
 
       const details = { name, price: Number(price), description };
-      const validateProduct = (image?: Record<string, string>) =>
-        validateWithZod(productSchema, {
-          ...details,
-          price,
-          ...(image && { image }),
-          inventory: inventories,
-        });
+      validateWithZod(productSchema, {
+        ...details,
+        price,
+        inventory: inventories,
+      });
 
-      if (newImages.length === 0) {
-        validateProduct();
-        await updateProductById(ProductId, {
-          ...details,
-          inventory: inventories,
-        });
+      if (!imagesChanged) {
+        await updateProductById(ProductId, details);
       } else {
-        // ลบรูปภาพเก่าก่อน แล้วอัปโหลดรูปใหม่ไปที่ Firebase
-        await deleteProductImages(savedImages);
         uploadedUrls = await Promise.all(
           newImages.map((image) => uploadProductImage(image, product?.storeID))
         );
 
-        // รวมข้อมูลรูปภาพใหม่กับเก่า: { image1: url, image2: url, ... }
+        // รวมรูปเดิมที่เก็บไว้กับรูปใหม่: { image1: url, image2: url, ... }
+        const imageUrls = [...oldImages, ...uploadedUrls];
         const image = Object.fromEntries(
-          [...oldImages, ...uploadedUrls].map((url, index) => [
-            `image${index + 1}`,
-            url,
-          ])
+          imageUrls.map((url, index) => [`image${index + 1}`, url])
         );
-        validateProduct(image);
         await updateProductById(ProductId, { ...details, image });
+
+        // The product uses the new images from here on, so an error below must
+        // not delete them, and saving again must not upload them twice.
+        uploadedUrls = [];
+        setSavedImages(imageUrls);
+        setOldImages(imageUrls);
+        setNewImages([]);
+        await deleteProductImages(removedImages);
       }
 
       // อัปเดตข้อมูลสินค้าคงคลัง
@@ -193,7 +200,6 @@ export default function EditProductPage(props: {
         variant: "success",
         description: "บันทึกสินค้าแล้ว",
       });
-      setNewImages([]);
       fetchData();
     } catch (error) {
       await deleteProductImages(uploadedUrls);
