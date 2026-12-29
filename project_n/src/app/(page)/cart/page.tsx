@@ -70,6 +70,8 @@ function CartContent({ session }: { session: Session }) {
       });
     } catch (error) {
       console.error("Failed to update cart:", error);
+      toast({ variant: "destructive", description: getErrorMessage(error) });
+      fetchCartDatas(); // back to the saved quantity
     }
   };
 

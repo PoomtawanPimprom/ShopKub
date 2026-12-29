@@ -1,4 +1,4 @@
-import { fetchJson } from "../request";
+import { fetchJson, request } from "../request";
 
 const API_URL = "/api/cart";
 
@@ -31,12 +31,13 @@ export const createCart = async (data: unknown) => {
 };
 
 // id = cartItemId
-export async function updateCartById(id: number, updatedData: unknown) {
-  const res = await fetchJson("PUT", `${API_URL}/${id}`, updatedData);
-  if (!res.ok) {
-    throw new Error("Failed to update user");
-  }
-  return res.json();
+export function updateCartById(id: number, updatedData: unknown) {
+  return request(
+    "PUT",
+    `${API_URL}/${id}`,
+    "Failed to update cart",
+    updatedData
+  );
 }
 
 // id = cartItemId

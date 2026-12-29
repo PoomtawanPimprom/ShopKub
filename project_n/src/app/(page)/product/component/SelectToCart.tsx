@@ -41,11 +41,11 @@ export default function SelectToCart({
     null
   );
   const uniqueSizes = Array.from(
-    new Set(inventories.map((item) => item.size).filter((size) => size !== ""))
+    new Set(inventories.map((item) => item.size).filter((size) => size))
   );
   const uniqueColors = Array.from(
     new Set(
-      inventories.map((item) => item.color).filter((color) => color !== "")
+      inventories.map((item) => item.color).filter((color) => color)
     )
   );
 

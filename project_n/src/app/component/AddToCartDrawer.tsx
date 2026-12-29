@@ -91,6 +91,7 @@ export default function AddToCartDrawer({ product }: AddToCartDrawerProps) {
   const handleSizeChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const size = e.target.value;
     setSelectedSize(size);
+    setSelectedColor(""); // สีที่เลือกไว้อาจไม่มีในขนาดใหม่
 
     // กรองสีที่เกี่ยวข้องกับ Size ที่เลือก
     setFilteredColors(

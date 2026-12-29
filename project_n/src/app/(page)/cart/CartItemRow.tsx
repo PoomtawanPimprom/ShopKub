@@ -20,7 +20,9 @@ interface QuantityButtonProps {
 const isOutOfStock = (cart: cartItemInterface): boolean => {
   const inventory = cart.product?.Inventory || [];
   const match = inventory.find(
-    (inv) => inv.size === cart.size && inv.color === cart.color
+    (inv) =>
+      (inv.size || "") === (cart.size || "") &&
+      (inv.color || "") === (cart.color || "")
   );
   return !match || Number(match.quantity) === 0;
 };
