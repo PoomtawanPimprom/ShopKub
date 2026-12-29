@@ -13,14 +13,17 @@ import {
 } from "@/app/component/styles";
 import { CreateStore } from "@/app/service/store/service";
 import { useToast } from "@/hooks/use-toast";
-import { genarateImageName } from "@/lib/firebase/firebase";
+import {
+  deleteUploadedImages,
+  getUploadFileName,
+  uploadImages,
+} from "@/lib/uploads/client";
 import { StoreSchema, validateWithZod } from "@/lib/zod/Schema";
 import { signOut, useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 import StoreDetailFields from "../component/StoreDetailFields";
 import StoreImageField from "../component/StoreImageField";
-import { discardStoreImages, uploadStoreImages } from "../component/storeImageStorage";
 import { useStoreImages } from "../component/useStoreImages";
 
 export default function CreateStorePage() {
@@ -51,24 +54,18 @@ export default function CreateStorePage() {
     }
 
     setUploading(true);
-    const fileNames = {
-      logoFileName: genarateImageName(),
-      backgroundFileName: genarateImageName(),
-    };
+    let uploadedUrls: string[] = [];
     try {
-      const { logoUrl, backgroundUrl } = await uploadStoreImages({
-        ...fileNames,
-        logo: logo.file,
-        background: background.file,
-      });
+      uploadedUrls = await uploadImages("store", [logo.file, background.file]);
+      const [logoUrl, backgroundUrl] = uploadedUrls;
 
       const data = {
         name,
         description,
         imageLogoURL: logoUrl,
-        imageLogoFileName: fileNames.logoFileName,
+        imageLogoFileName: getUploadFileName(logoUrl),
         imageBackgroundURL: backgroundUrl,
-        imageBgFileName: fileNames.backgroundFileName,
+        imageBgFileName: getUploadFileName(backgroundUrl),
         userId: Number(session?.user.id),
       };
       validateWithZod(StoreSchema, data);
@@ -83,7 +80,7 @@ export default function CreateStorePage() {
       router.push("/login");
     } catch (error) {
       console.error("Error creating store:", error);
-      discardStoreImages(fileNames);
+      await deleteUploadedImages(uploadedUrls);
 
       const message = getErrorMessage(error);
       if (message) {

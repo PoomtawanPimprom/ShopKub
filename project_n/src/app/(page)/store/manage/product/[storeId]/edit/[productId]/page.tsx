@@ -1,7 +1,6 @@
 "use client";
 
 import { PRIMARY_BUTTON } from "@/app/component/styles";
-import { productInterface } from "@/app/interface/productInterface";
 import { inventoryInterface } from "@/app/interface/inventoryInterface";
 import {
   deleteInventoryByInventoryId,
@@ -15,9 +14,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import React, { useEffect, useMemo, useState, use } from "react";
 import ModalDelete from "./ModalDelete";
-import { v4 } from "uuid";
-import { extractFileNameFromUrl, storage } from "@/lib/firebase/firebase";
-import { deleteObject, ref, uploadBytes } from "firebase/storage";
+import { deleteUploadedImages, uploadImages } from "@/lib/uploads/client";
 import Form from "@/app/component/Form";
 import { FieldErrors } from "@/app/component/formErrors";
 import { productSchema, validateWithZod } from "@/lib/zod/Schema";
@@ -35,29 +32,6 @@ import {
   updateInventoryRowAt,
 } from "../../../component/productForm";
 
-/** Uploads an image to Firebase and returns its public URL. */
-const uploadProductImage = async (image: File, storeId?: number) => {
-  const refPath = `products/${storeId}/${v4()}`;
-  await uploadBytes(ref(storage, refPath), image);
-  return `https://firebasestorage.googleapis.com/v0/b/${
-    storage.app.options.storageBucket
-  }/o/${encodeURIComponent(refPath)}?alt=media`;
-};
-
-// ฟังก์ชันลบรูปภาพจาก Firebase
-const deleteProductImages = async (imageUrls: string[]) => {
-  try {
-    await Promise.all(
-      imageUrls.map((imageUrl) => {
-        const fileName = extractFileNameFromUrl("products", imageUrl);
-        return deleteObject(ref(storage, `products/${fileName}`));
-      })
-    );
-  } catch (error) {
-    console.error("Error deleting uploaded images", error);
-  }
-};
-
 export default function EditProductPage(props: {
   params: Promise<{ productId: number ,storeId:number}>;
 }) {
@@ -71,7 +45,6 @@ export default function EditProductPage(props: {
   const [errorImage, setErrorImage] = useState("");
 
   //product
-  const [product, setProduct] = useState<productInterface>();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
@@ -161,9 +134,7 @@ export default function EditProductPage(props: {
       if (!imagesChanged) {
         await updateProductById(ProductId, details);
       } else {
-        uploadedUrls = await Promise.all(
-          newImages.map((image) => uploadProductImage(image, product?.storeID))
-        );
+        uploadedUrls = await uploadImages("products", newImages);
 
         // รวมรูปเดิมที่เก็บไว้กับรูปใหม่: { image1: url, image2: url, ... }
         const imageUrls = [...oldImages, ...uploadedUrls];
@@ -178,7 +149,7 @@ export default function EditProductPage(props: {
         setSavedImages(imageUrls);
         setOldImages(imageUrls);
         setNewImages([]);
-        await deleteProductImages(removedImages);
+        await deleteUploadedImages(removedImages);
       }
 
       // อัปเดตข้อมูลสินค้าคงคลัง
@@ -202,7 +173,7 @@ export default function EditProductPage(props: {
       });
       fetchData();
     } catch (error) {
-      await deleteProductImages(uploadedUrls);
+      await deleteUploadedImages(uploadedUrls);
 
       const fieldErrors = reportProductFormError(error);
       if (fieldErrors) setError(fieldErrors);
@@ -230,7 +201,6 @@ export default function EditProductPage(props: {
     );
 
     const productData = await getProductById(ProductId);
-    setProduct(productData);
     setName(productData.name);
     setDescription(productData.description);
     setPrice(productData.price.toString());

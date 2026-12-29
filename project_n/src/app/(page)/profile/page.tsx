@@ -14,9 +14,9 @@ import { useToast } from "@/hooks/use-toast";
 import MenuLeft from './menuleft'
 import { createEmptyUser } from "./emptyUser";
 import { getUserById, updateUserById } from '@/app/service/profile/service';
-import { deleteUploadedImage, genarateImageName, uploadImageToFirebase } from "@/lib/firebase/firebase";
+import { deleteUploadedImages, IMAGE_ACCEPT, uploadImage } from "@/lib/uploads/client";
 import { useSession } from 'next-auth/react';
-import { FieldErrors, getFieldErrors } from "@/app/component/formErrors";
+import { FieldErrors, getErrorMessage, getFieldErrors } from "@/app/component/formErrors";
 import { profileSchema } from "@/lib/zod/Schema";
 import { useRouter } from 'next/navigation';
 
@@ -33,27 +33,23 @@ function Profile() {
     const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (file) {
-            const imageName = genarateImageName();
-            const folder = `profile/${userData.id}/`;
-
             setIsUploading(true);
+            let newImage: string | undefined;
             try {
-                // Check if there is an original picture in the profile.
-                if (userData.profile) {
-                    // Remove old image from Firebase
-                    await deleteUploadedImage('profile', userData.profile);
-                }
-                // Upload the file to Firebase
-                const { downloadURL } = await uploadImageToFirebase(file, imageName, folder);
+                newImage = await uploadImage("profile", file);
+                const profile = newImage;
 
                 await updateUserById(userData.id, {
                     ...userData,
-                    profile: downloadURL, // ใช้ URL ของรูปใหม่
+                    profile, // ใช้ URL ของรูปใหม่
                 });
+                // From here on the new image is in use and the old one is not.
+                newImage = undefined;
+                await deleteUploadedImages([userData.profile]);
 
                 setUserData((prevData) => ({
                     ...prevData,
-                    profile: downloadURL,
+                    profile,
                 }));
 
                 // Show success toast
@@ -64,9 +60,10 @@ function Profile() {
                 router.refresh();
             } catch (error) {
                 console.error("Error uploading the image:", error);
+                await deleteUploadedImages([newImage]);
                 toast({
                     title: "อัปโหลดรูปไม่สำเร็จ",
-                    description: "ลองใหม่อีกครั้ง หรือเลือกรูปอื่น",
+                    description: getErrorMessage(error) || "ลองใหม่อีกครั้ง หรือเลือกรูปอื่น",
                     variant: "destructive",
                 });
             } finally {
@@ -160,7 +157,7 @@ function Profile() {
                                 {isUploading ? "กำลังอัปโหลด..." : "เปลี่ยนรูปโปรไฟล์"}
                                 <input
                                     type="file"
-                                    accept="image/*"
+                                    accept={IMAGE_ACCEPT}
                                     disabled={isUploading}
                                     onChange={handleImageChange}
                                     className="sr-only"

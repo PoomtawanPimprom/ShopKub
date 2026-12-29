@@ -6,9 +6,6 @@ import { sendMail } from "@/lib/mailer";
 import prisma from "@/lib/prisma/db";
 import { RegisterSchema } from "@/lib/zod/Schema";
 
-const DEFAULT_PROFILE_URL =
-  "https://firebasestorage.googleapis.com/v0/b/project-n-eff9b.firebasestorage.app/o/user-profile.png?alt=media&token=30d9c36c-1638-42d5-82e7-fbd9e6f3e438";
-
 const registerFailed = jsonError((message) => ({ success: false, message }));
 
 function sendWelcomeEmail(email: string) {
@@ -56,7 +53,6 @@ export async function POST(request: NextRequest) {
         username,
         email,
         password: bcrypt.hashSync(password, 10),
-        profile: DEFAULT_PROFILE_URL,
       },
     });
     // The account exists by now, so a mail that fails must not fail the sign-up.

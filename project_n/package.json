@@ -9,7 +9,8 @@
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "migrate-uploads": "ts-node prisma/migrate-uploads.ts"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.7.4",
@@ -27,7 +28,6 @@
     "class-variance-authority": "^0.7.0",
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
-    "firebase": "^12.19.0",
     "lucide-react": "^0.460.0",
     "next": "^15.3.2",
     "next-auth": "^4.24.11",

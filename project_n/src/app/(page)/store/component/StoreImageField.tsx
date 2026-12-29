@@ -2,6 +2,7 @@ import Image from "next/image";
 import RemoveImageButton from "@/app/component/RemoveImageButton";
 import { FIELD_ERROR, FIELD_LABEL } from "@/app/component/styles";
 import UploadPrompt from "@/app/component/UploadPrompt";
+import { IMAGE_ACCEPT } from "@/lib/uploads/client";
 import { cn } from "@/lib/utils";
 import { StoreImageInput } from "./useStoreImages";
 
@@ -42,7 +43,7 @@ export default function StoreImageField({
         >
           <UploadPrompt label="เลือกรูป" />
           <input
-            accept="image/*"
+            accept={IMAGE_ACCEPT}
             name={inputId}
             id={inputId}
             type="file"

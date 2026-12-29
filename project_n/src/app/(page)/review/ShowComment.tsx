@@ -8,7 +8,7 @@ import {
 } from "@/app/component/styles";
 import { reivewInterface } from "@/app/interface/reviewInterface";
 import { deleteReviewById } from "@/app/service/review/service";
-import { deleteUploadedImage } from "@/lib/firebase/firebase";
+import { deleteUploadedImages } from "@/lib/uploads/client";
 import { useToast } from "@/hooks/use-toast";
 import { formatThaiDate } from "@/lib/format";
 import { useSession } from "next-auth/react";
@@ -44,15 +44,8 @@ export default function ShowComment({ reviewByProductId }: prop) {
   const handleDeleteReview = async (review: reivewInterface) => {
     setIsDeleting(true);
     try {
-      //check if the review have images
-      if (review.images && Object.keys(review.images).length > 0) {
-        const imageUrls = getImageUrls(review.images);
-        for (const imgUrl of imageUrls) {
-          await deleteUploadedImage("review", imgUrl);
-        }
-      }
-
       await deleteReviewById(review.id);
+      await deleteUploadedImages(getImageUrls(review.images));
       setConfirmingId(null);
       router.refresh();
     } catch (error) {

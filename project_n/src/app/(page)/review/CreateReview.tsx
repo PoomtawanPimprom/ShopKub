@@ -11,11 +11,7 @@ import {
 
 import { productInterface } from "@/app/interface/productInterface";
 import { createReview } from "@/app/service/review/service";
-import {
-  deleteUploadedImage,
-  genarateImageName,
-  uploadImageToFirebase,
-} from "@/lib/firebase/firebase";
+import { deleteUploadedImages, uploadImages } from "@/lib/uploads/client";
 import { useToast } from "@/hooks/use-toast";
 import { FieldErrors, getFieldErrors } from "@/app/component/formErrors";
 import { reviewSchema, validateWithZod } from "@/lib/zod/Schema";
@@ -127,17 +123,7 @@ function CreateReviewForm({ product, userId }: prop & { userId: number }) {
       //validate
       validateWithZod(reviewSchema, formData);
 
-      //upload image into firebase
-      uploadedUrls = await Promise.all(
-        images.map(async (image) => {
-          const { downloadURL } = await uploadImageToFirebase(
-            image,
-            genarateImageName(),
-            "review"
-          );
-          return downloadURL;
-        })
-      );
+      uploadedUrls = await uploadImages("review", images);
 
       //prepare final data for upload to server
       const finalData = {
@@ -159,10 +145,7 @@ function CreateReviewForm({ product, userId }: prop & { userId: number }) {
       toast({ variant: "success", description: "ส่งรีวิวแล้ว" });
       router.refresh();
     } catch (error) {
-      // deleteUploadedImage logs its own failures and never throws
-      await Promise.all(
-        uploadedUrls.map((url) => deleteUploadedImage("review", url))
-      );
+      await deleteUploadedImages(uploadedUrls);
       const fieldErrors = getFieldErrors(error);
       if (fieldErrors) setError(fieldErrors);
       else toast({ variant: "destructive", description: "ส่งรีวิวไม่สำเร็จ ลองใหม่อีกครั้ง" });
