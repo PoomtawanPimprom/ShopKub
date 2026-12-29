@@ -1,6 +1,11 @@
 import { DialogClose } from "@/app/components/ui/dialog";
 import { FieldErrors } from "@/app/component/formErrors";
 import Input from "@/app/component/Input";
+import {
+  OUTLINE_BUTTON,
+  PRIMARY_BUTTON,
+  TEXT_INPUT,
+} from "@/app/component/styles";
 import { userAddressInterface } from "@/app/interface/userAddressInterface";
 import { cn } from "@/lib/utils";
 import { ThaiAddressState } from "./useThaiAddress";
@@ -8,9 +13,9 @@ import { ThaiAddressState } from "./useThaiAddress";
 export const DEFAULT_ADDRESS_STATUS_ID = 2;
 export const NORMAL_ADDRESS_STATUS_ID = 1;
 
-const LABEL_CLASS_NAME = "block text-sm font-medium text-gray-700";
-const INPUT_CLASS_NAME =
-  "border-none focus:outline-none mt-2 block w-full rounded-md border-gray-300 shadow-sm focus:border-gray-500 focus:ring-gray-500 sm:text-sm";
+const LABEL_CLASS_NAME =
+  "block text-sm font-medium text-gray-700 dark:text-gray-300";
+const INPUT_CLASS_NAME = `${TEXT_INPUT} mt-2 block w-full`;
 
 interface AddressFormProps {
   addressData: userAddressInterface;
@@ -56,7 +61,7 @@ function LocationSelect({
           id={label}
           value={value ?? ""}
           onChange={onChange}
-          className="focus:outline-none mt-2 block w-full rounded-md border-gray-300 shadow-sm focus:border-gray-500 focus:ring-gray-500 sm:text-sm"
+          className={INPUT_CLASS_NAME}
         >
           <option value="">เลือก...</option>
           {options.map((item) => (
@@ -153,9 +158,10 @@ export default function AddressForm({
         })}
 
         <div>
-          <label className="flex items-center space-x-2">
+          <label className="flex items-center gap-2 min-h-[44px]">
             <input
               type="checkbox"
+              className="w-5 h-5 accent-primary"
               checked={addressData.addressStatusId === DEFAULT_ADDRESS_STATUS_ID}
               onChange={(e) =>
                 onChange({
@@ -174,7 +180,7 @@ export default function AddressForm({
         <DialogClose asChild>
           <button
             type="button"
-            className="px-4 py-2 text-sm text-gray-700 bg-white border rounded-lg shadow-sm hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2"
+            className={`${OUTLINE_BUTTON} px-5`}
           >
             ยกเลิก
           </button>
@@ -183,9 +189,7 @@ export default function AddressForm({
           <button
             disabled={loading}
             type="submit"
-            className={`${
-              loading ? "bg-gray-600/10" : ""
-            } px-4 py-2 text-sm text-white bg-gray-600 rounded-lg shadow-md hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2`}
+            className={`${PRIMARY_BUTTON} px-5`}
           >
             บันทึก
           </button>

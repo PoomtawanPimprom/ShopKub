@@ -1,4 +1,5 @@
 "use client";
+import { SIDE_MENU_PAGE } from "@/app/component/styles";
 import { FieldErrors } from "@/app/component/formErrors";
 import Input from "@/app/component/Input";
 import UploadPrompt from "@/app/component/UploadPrompt";
@@ -137,9 +138,9 @@ const CreateProductPage = (props: { params: Promise<{ storeId: number }> }) => {
   };
 
   return (
-    <div className="min-h-screen flex relative">
+    <div className={SIDE_MENU_PAGE}>
       <StoreSideBar storeId={storeId.toString()} />
-      <div className=" w-full border p-4">
+      <div className="w-full flex-1 min-w-0">
         <div className="flex flex-col w-full border p-4 rounded-lg bg-white  dark:bg-black dark:border-gray-600 dark:border-x">
           <div className="p-2">
             <div className="text-3xl font-bold">

@@ -1,4 +1,5 @@
 "use client";
+import { CARD, PAGE_BACKGROUND, SIDE_MENU_PAGE } from "@/app/component/styles";
 import { useEffect, useState } from "react";
 import MenuLeft from "../menuleft";
 import { createEmptyUser } from "../emptyUser";
@@ -32,11 +33,11 @@ export default function Voucher() {
 
   return (
 
-    <section id="profile">
-      <div className="dark:bg-background container mx-auto flex flex-col lg:flex-row py-6 gap-4 px-4 sm:px-6 lg:px-8">
+    <section id="profile" className={PAGE_BACKGROUND}>
+      <div className={SIDE_MENU_PAGE}>
         {/* เมนูซ้าย */}
         <MenuLeft checkCreatedStore={session?.user.storeId} profile={userData} />
-        <div className="dark:bg-zinc-800 flex flex-col lg:w-3/4 gap-4 border rounded-lg shadow-md p-4 sm:p-6 sm:shadow-none sm:border-black">
+        <div className={`${CARD} w-full flex-1 min-w-0 flex flex-col gap-4 p-4 sm:p-6`}>
  
           {/* ส่วนของคูปอง */}
           <div className="flex-1">

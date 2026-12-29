@@ -74,7 +74,7 @@ const ModalReportForm = ({ productId, open, onClose }: prop) => {
   return (
     <>
       <Modal open={open} onClose={onClose}>
-        <div className="w-96">
+        <div className="w-96 max-w-full">
           <p className="text-2xl mb-2">รายงานสินค้า</p>
           <div className="border rounded-xl w-full p-4">
             <form className="space-y-4" onSubmit={handleSubmit}>

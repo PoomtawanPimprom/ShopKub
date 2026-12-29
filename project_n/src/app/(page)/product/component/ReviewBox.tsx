@@ -1,5 +1,6 @@
+import Avatar from "@/app/component/Avatar";
+import { CARD } from "@/app/component/styles";
 import { reivewInterface } from "@/app/interface/reviewInterface";
-import ImageSkeletion from "./ImageSkeletion";
 import Image from "next/image";
 
 type prop = {
@@ -8,56 +9,43 @@ type prop = {
 
 export default function ReviewBox({ reviews }: prop) {
   return (
-    <div className="flex flex-col justify-center">
-      <div className="flex flex-col w-full bg-white  lg:justify-between lg:w-full border p-4 rounded-xl dark:bg-black ">
-        <div className="flex text-2xl font-semibold">รีวิวสินค้า</div>
-        <div className="flex flex-col gap-2">
-          {reviews.map((item,index) => (
-            <>
-              <div
-                key={"box review"+index}
-                className="flex flex-col justify-center p-2 border rounded-lg gap-2"
-              >
-                <div className="flex gap-2">
-                  <div>
-                    {item.user?.profile ? (
-                      <img
-                        width={50}
-                        height={50}
-                        alt={item.user?.name ?? ""}
-                        src={item.user?.profile}
-                        className="rounded-full w-[50px] h-[50px]"
-                      />
-                    ) : (
-                      <ImageSkeletion />
-                    )}
-                  </div>
-                  <div className="flex items-center text-xl font-semibold">
-                    <p className="flex">{item.user?.name}</p>
-                  </div>
-                </div>
-                <div className="flex flex-col border p-2 gap-2 rounded-lg">
-                  <div className="">{item.comment}</div>
-                  <div className="flex gap-2">
-                    {item.images &&
-                      Object.values(item.images).map((image, index) => (
+    <section className={`${CARD} p-4 sm:p-6`}>
+      <h2 className="text-xl font-bold">
+        รีวิวสินค้า{reviews.length > 0 && ` ${reviews.length} รีวิว`}
+      </h2>
+      {reviews.length === 0 ? (
+        <p className="mt-2 text-gray-600 dark:text-gray-400">ยังไม่มีรีวิว</p>
+      ) : (
+        <ul className="mt-1 -mb-4 divide-y dark:divide-zinc-700">
+          {reviews.map((review) => (
+            <li key={review.id} className="flex gap-3 py-4">
+              <Avatar src={review.user?.profile} className="w-11 h-11" />
+              <div className="min-w-0">
+                <p className="font-semibold">{review.user?.name}</p>
+                <p className="mt-0.5 break-words text-gray-700 dark:text-gray-300">
+                  {review.comment}
+                </p>
+                {review.images && (
+                  <div className="flex flex-wrap gap-2 mt-2 empty:hidden">
+                    {Object.values(review.images)
+                      .filter(Boolean)
+                      .map((image, index) => (
                         <Image
-                          key={"image "+image}
+                          key={image}
                           src={image}
-                          alt={`Image ${index + 1}`}
-                          className="w-[100px] h-[100px] rounded-lg object-cover"
-                          width={100}
-                          height={100}
-                          priority
+                          alt={`รูปรีวิวที่ ${index + 1}`}
+                          className="w-24 h-24 rounded-lg object-cover"
+                          width={96}
+                          height={96}
                         />
                       ))}
                   </div>
-                </div>
+                )}
               </div>
-            </>
+            </li>
           ))}
-        </div>
-      </div>
-    </div>
+        </ul>
+      )}
+    </section>
   );
 }

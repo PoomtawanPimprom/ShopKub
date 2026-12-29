@@ -1,4 +1,5 @@
 "use client";
+import { CARD, PAGE_BACKGROUND, SIDE_MENU_PAGE } from "@/app/component/styles";
 import React, { useEffect, useState } from 'react'
 import { userInterface } from '@/app/interface/userInterface';
 import Image from 'next/image'
@@ -144,15 +145,15 @@ function Profile() {
     };
 
     return (
-        <section id="profile">
-            <div className="container   mx-auto flex flex-col lg:flex-row py-6 gap-4 px-4 sm:px-6 lg:px-8 dark:bg-background">
+        <section id="profile" className={PAGE_BACKGROUND}>
+            <div className={SIDE_MENU_PAGE}>
 
                 <MenuLeft userdata={user} checkCreatedStore={session?.user.storeId} profile={userData} />
 
                 {/* Content right */}
-                <div className="flex flex-col gap-6 lg:w-3/4 ">
+                <div className="w-full flex-1 min-w-0 flex flex-col gap-6">
                     {/* Form Section */}
-                    <form onSubmit={onSubmitUpdate} action="" className="dark:bg-zinc-800 shadow-md border-black p-6 rounded-lg space-y-4 sm:border sm:shadow-none">
+                    <form onSubmit={onSubmitUpdate} action="" className={`${CARD} p-4 sm:p-6 space-y-4`}>
                         <div className="space-y-1">
                             <label htmlFor="name" className="dark:text-white block text-sm font-medium text-gray-700">
                                 ชื่อ
@@ -226,7 +227,7 @@ function Profile() {
                     </form>
 
                     {/* File Upload Section */}
-                    <div className="dark:bg-zinc-800  border-0 shadow-md border-black p-6 rounded-lg  space-y-4 sm:border sm:shadow-none">
+                    <div className={`${CARD} p-4 sm:p-6 space-y-4`}>
                         {profileImage && imageDimensions && (
                             <Image
                                 src={profileImage}

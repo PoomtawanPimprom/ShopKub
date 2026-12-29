@@ -1,5 +1,6 @@
 "use client";
 
+import { SIDE_MENU_PAGE } from "@/app/component/styles";
 import Form from "@/app/component/Form";
 import {
   FieldErrors,
@@ -117,9 +118,9 @@ const UpdateStorePage = (props: { params: Promise<{ id: number }> }) => {
   }, []);
 
   return (
-    <div className="min-h-screen relative  flex">
+    <div className={SIDE_MENU_PAGE}>
       <StoreSideBar storeId={storeID.toString()} />
-      <div className="w-full border p-4">
+      <div className="w-full flex-1 min-w-0">
         <div className="flex flex-col w-full border p-4 rounded-lg bg-white  dark:bg-black dark:border-gray-600 dark:border-x">
           <div className="p-2">
             <div className="text-3xl font-bold">แก้ไขข้อมูล</div>

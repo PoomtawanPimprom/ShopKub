@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { Toaster } from "@/app/components/ui/toaster";
+import NavigationRetry from "./component/NavigationRetry";
 import SessionProvider from "./component/SessionProvider";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
@@ -10,9 +11,6 @@ import { UserProvider } from "./context/userContext";
 
 export const metadata: Metadata = {
   title: "ShopKub",
-  icons: {
-    icon: ["/pngtree.png"],
-  },
 };
 
 export default async function RootLayout({
@@ -20,10 +18,10 @@ export default async function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   const session = await getServerSession(authOptions);
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="th" suppressHydrationWarning>
       {/* <body className={inter.className}> */}
-      <body >
-        <main className="font-noto">
+      <body className="font-noto">
+        <main>
           <SessionProvider session={session}>
             <ThemeProvider
               attribute="class"
@@ -38,6 +36,7 @@ export default async function RootLayout({
           </SessionProvider>
         </main>
         <Toaster />
+        <NavigationRetry />
       </body>
     </html>
   );

@@ -1,40 +1,36 @@
-import { storeInterface } from "@/app/interface/storeInterface";
+import { Store } from "lucide-react";
 import Link from "next/link";
+import { CARD, OUTLINE_BUTTON } from "@/app/component/styles";
+import { storeInterface } from "@/app/interface/storeInterface";
 
 interface prop {
   store: storeInterface;
 }
 
-const StoreBox =  ({ store }: prop) => {
+const StoreBox = ({ store }: prop) => {
   return (
-    <div className="flex justify-center">
-      <div className="flex flex-col w-full bg-white  lg:flex-row lg:justify-between lg:w-full border p-4 rounded-xl dark:bg-black ">
-        <div className="flex items-center">
-          <div className="logo flex w-[120px] h-[120px] mr-4 rounded-xl ">
-            <img src={store.imageLogoURL?.toString()} alt="" className="w-[120px] h-[120px] rounded-xl dark:border dark:border-zinc-800" />
-          </div>
-          <div className="flex flex-col justify-between">
-            <div className="flex flex-col w-full">
-              <div className="text-2xl sm:text-3xl font-bold dark:text-white">
-                {store?.name}
-              </div>
-              <div className="text-base sm:text-lg text-gray-400 lg:w-[675px]">
-                {store?.description}
-              </div>
-            </div>
-           
-          </div>
-        </div>
-        <div className="flex  flex-row mt-2 justify-end  lg:mt-0 ">
-          <Link
-            href={`/store/${store?.id}`}
-            className="flex py-2 px-4 h-fit  bg-primary    font-bold text-white rounded-xl dark:hover:bg-white dark:hover:text-primary duration-150"
-          >
-            <p>เข้าชมร้าน</p>
-          </Link>
-        </div>
+    <section className={`${CARD} p-4 sm:p-6 flex flex-wrap items-center gap-4`}>
+      {store.imageLogoURL ? (
+        <img
+          src={store.imageLogoURL}
+          alt=""
+          className="w-[72px] h-[72px] rounded-xl object-cover"
+        />
+      ) : (
+        <span className="grid place-items-center w-[72px] h-[72px] rounded-xl bg-gray-100 text-gray-500 dark:bg-zinc-700 dark:text-gray-300">
+          <Store aria-hidden="true" className="w-8 h-8" />
+        </span>
+      )}
+      <div className="flex-1 min-w-[140px]">
+        <h2 className="text-xl font-bold break-words">{store.name}</h2>
+        <p className="line-clamp-2 break-words text-gray-600 dark:text-gray-400">
+          {store.description}
+        </p>
       </div>
-    </div>
+      <Link href={`/store/${store.id}`} className={`${OUTLINE_BUTTON} px-5`}>
+        เข้าชมร้าน
+      </Link>
+    </section>
   );
 };
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { SIDE_MENU_PAGE } from "@/app/component/styles";
 import { productInterface } from "@/app/interface/productInterface";
 import { inventoryInterface } from "@/app/interface/inventoryInterface";
 import {
@@ -240,9 +241,9 @@ export default function EditProductPage(props: {
   }, []);
 
   return (
-    <div className="min-h-screen flex relative">
+    <div className={SIDE_MENU_PAGE}>
       <StoreSideBar storeId={session?.user.storeId!} />
-      <div className="w-full border p-4">
+      <div className="w-full flex-1 min-w-0">
         <div className="flex flex-col w-full border p-4 rounded-lg bg-white  dark:bg-black dark:border-gray-600 dark:border-x">
           {/* header */}
           <div className="flex justify-between p-2">

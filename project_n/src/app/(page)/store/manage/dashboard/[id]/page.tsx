@@ -1,5 +1,6 @@
 "use client";
 
+import { SIDE_MENU_PAGE } from "@/app/component/styles";
 import { use, useEffect, useState } from "react";
 import {
   Card,
@@ -89,9 +90,9 @@ export default function Dashboard(props: { params: Promise<{ id: number }> }) {
   }
 
   return (
-    <div className="flex min-h-screen relative">
+    <div className={SIDE_MENU_PAGE}>
       <StoreSideBar storeId={storeID.toString()} />
-      <div className="flex flex-col w-full">
+      <div className="w-full flex-1 min-w-0 flex flex-col">
         <div className="px-6 pt-4">
           <p className="text-4xl font-bold text-accent-foreground">แดชบอร์ด</p>
         </div>

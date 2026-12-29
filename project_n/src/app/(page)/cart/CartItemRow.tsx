@@ -1,51 +1,29 @@
-import { X } from "lucide-react";
+import { Trash2 } from "lucide-react";
+import Link from "next/link";
+import QuantityStepper, {
+  MAX_QUANTITY,
+} from "@/app/component/QuantityStepper";
+import { OUTLINE_BUTTON } from "@/app/component/styles";
 import { cartItemInterface } from "@/app/interface/cartItemInterface";
+import { formatBaht, formatVariant } from "@/lib/format";
 
-interface CartItemRowProps {
-  cart: cartItemInterface;
-  selected: boolean;
-  onToggleSelect: () => void;
-  onQuantityChange: (delta: number) => void;
-  onOpenProduct: () => void;
-  onDelete: () => void;
-}
-
-interface QuantityButtonProps {
-  label: "-" | "+";
-  disabled: boolean;
-  className: string;
-  onClick: () => void;
-}
-
-const isOutOfStock = (cart: cartItemInterface): boolean => {
+/** Pieces in stock with the size and color of this cart item. */
+export const getStock = (cart: cartItemInterface): number => {
   const inventory = cart.product?.Inventory || [];
   const match = inventory.find(
     (inv) =>
       (inv.size || "") === (cart.size || "") &&
       (inv.color || "") === (cart.color || "")
   );
-  return !match || Number(match.quantity) === 0;
+  return Number(match?.quantity ?? 0);
 };
 
-function QuantityButton({
-  label,
-  disabled,
-  className,
-  onClick,
-}: QuantityButtonProps) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className={`dark:bg-zinc-700 flex items-center justify-center px-4 transition ${className} ${
-        disabled
-          ? "bg-gray-300 text-gray-500 cursor-not-allowed"
-          : "bg-gray-200 hover:bg-black hover:text-white"
-      }`}
-    >
-      {label}
-    </button>
-  );
+interface CartItemRowProps {
+  cart: cartItemInterface;
+  selected: boolean;
+  onToggleSelect: () => void;
+  onQuantityChange: (quantity: number) => void;
+  onDelete: () => void;
 }
 
 export default function CartItemRow({
@@ -53,98 +31,110 @@ export default function CartItemRow({
   selected,
   onToggleSelect,
   onQuantityChange,
-  onOpenProduct,
   onDelete,
 }: CartItemRowProps) {
-  const outOfStock = isOutOfStock(cart);
-  const quantity = cart.quantity || 1;
+  const { product, quantity } = cart;
+  const price = product?.price || 0;
+  const stock = getStock(cart);
+  const details = [
+    formatVariant(cart),
+    quantity > 1 && `ชิ้นละ ${formatBaht(price)}`,
+  ].filter(Boolean);
 
   return (
-    <li
-      className={`flex flex-col space-y-3 py-6 text-left sm:flex-row sm:space-x-5 sm:space-y-0 ${
-        outOfStock ? "opacity-50" : ""
-      }`}
-    >
-      <input
-        type="checkbox"
-        className="h-5 w-5 dark:bg-zinc-700 dark:border-zinc-600"
-        checked={selected}
-        onChange={onToggleSelect}
-        disabled={outOfStock}
-      />
-      <div className="shrink-0">
-        <img
-          onClick={onOpenProduct}
-          className="h-24 w-24 max-w-full rounded-lg object-cover hover:cursor-pointer"
-          src={cart.product?.image!.image1}
-          alt=""
+    <li className="flex gap-3 sm:gap-4 py-3">
+      <label className="flex items-center self-stretch -ml-2 px-2 cursor-pointer">
+        <span className="sr-only">เลือก {product?.name}</span>
+        <input
+          type="checkbox"
+          className="w-5 h-5 accent-primary"
+          checked={selected}
+          onChange={onToggleSelect}
         />
-      </div>
-
-      <div className="relative flex flex-1 flex-col justify-between">
-        <div className="sm:col-gap-5 sm:grid sm:grid-cols-2">
-          <div className="pr-8 sm:pr-5">
-            <p
-              onClick={onOpenProduct}
-              className="text-base font-semibold text-gray-900 dark:text-white hover:cursor-pointer hover:text-gray-400"
-            >
-              {cart.product?.name}
-            </p>
-            {[cart.size, cart.color, cart.product?.store?.name].map(
-              (detail, index) => (
-                <p
-                  key={index}
-                  className="mx-0 mt-1 mb-0 text-sm text-gray-400 dark:text-gray-300"
-                >
-                  {detail}
-                </p>
-              )
-            )}
-          </div>
-
-          <div className="mt-4 flex items-end justify-between sm:mt-0 sm:items-start sm:justify-end">
-            <p className="dark:text-white shrink-0 w-20 text-base font-semibold text-gray-900 sm:order-2 sm:ml-8 sm:text-right">
-              ราคารวม ฿ {(cart.product?.price || 0) * quantity}
-            </p>
-
-            <div className="sm:order-1">
-              <div className="dark:text-gray-300 mx-auto flex h-8 items-stretch text-gray-600">
-                <QuantityButton
-                  label="-"
-                  disabled={outOfStock}
-                  className="rounded-l-md"
-                  onClick={() => onQuantityChange(-1)}
-                />
-                <div
-                  className={`flex w-full items-center justify-center px-4 text-xs uppercase transition ${
-                    outOfStock
-                      ? "bg-gray-300 text-gray-500"
-                      : "bg-gray-100 dark:bg-zinc-600"
-                  }`}
-                >
-                  {quantity}
-                </div>
-                <QuantityButton
-                  label="+"
-                  disabled={outOfStock}
-                  className="rounded-r-md"
-                  onClick={() => onQuantityChange(1)}
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="absolute top-0 right-0 flex sm:bottom-0 sm:top-auto">
-          <button
-            onClick={onDelete}
-            type="button"
-            className="flex rounded p-2 text-center bg-red-600 hover:bg-red-500 text-white transition-all duration-200 ease-in-out  hover:text-gray-900"
+      </label>
+      <img
+        src={product?.image?.image1}
+        alt=""
+        className="w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-lg object-cover bg-gray-200 dark:bg-zinc-700"
+      />
+      <div className="flex-1 min-w-0 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="order-1 flex-1 min-w-0">
+          <Link
+            href={`/product/${cart.productId}`}
+            className="font-semibold text-base sm:text-lg leading-snug break-words hover:underline underline-offset-4"
           >
-            <X />
+            {product?.name}
+          </Link>
+          {details.map((detail) => (
+            <p
+              key={detail as string}
+              className="text-sm sm:text-base text-gray-600 dark:text-gray-400"
+            >
+              {detail}
+            </p>
+          ))}
+          {quantity > stock && (
+            <p className="text-sm sm:text-base text-red-600 dark:text-red-400">
+              เหลือ {stock} ชิ้น ลดจำนวนก่อนสั่ง
+            </p>
+          )}
+        </div>
+        <div className="order-3 sm:order-2 w-full sm:w-auto flex items-center justify-between gap-1">
+          <QuantityStepper
+            quantity={quantity}
+            max={Math.min(stock, MAX_QUANTITY)}
+            onChange={onQuantityChange}
+          />
+          <button
+            type="button"
+            aria-label={`ลบ ${product?.name}`}
+            onClick={onDelete}
+            className="grid place-items-center w-11 h-11 rounded-lg text-gray-500 hover:text-red-600 hover:bg-red-50 dark:text-gray-400 dark:hover:text-red-400 dark:hover:bg-zinc-700"
+          >
+            <Trash2 className="w-5 h-5" />
           </button>
         </div>
+        <p className="order-2 sm:order-3 sm:min-h-[44px] sm:w-24 flex items-center justify-end font-bold text-lg tabular-nums">
+          {formatBaht(price * quantity)}
+        </p>
       </div>
+    </li>
+  );
+}
+
+interface SoldOutItemRowProps {
+  cart: cartItemInterface;
+  onDelete: () => void;
+}
+
+export function SoldOutItemRow({ cart, onDelete }: SoldOutItemRowProps) {
+  const variantName = formatVariant(cart);
+
+  return (
+    <li className="flex items-center gap-3 sm:gap-4 py-3">
+      <img
+        src={cart.product?.image?.image1}
+        alt=""
+        className="w-20 h-20 shrink-0 rounded-lg object-cover grayscale opacity-60"
+      />
+      <div className="flex-1 min-w-0 text-gray-600 dark:text-gray-400">
+        <Link
+          href={`/product/${cart.productId}`}
+          className="font-semibold break-words hover:underline underline-offset-4"
+        >
+          {cart.product?.name}
+        </Link>
+        {variantName && <p>{variantName}</p>}
+        <p className="text-red-600 dark:text-red-400 font-medium">ของหมด</p>
+      </div>
+      <button
+        type="button"
+        aria-label={`ลบ ${cart.product?.name} ออก`}
+        onClick={onDelete}
+        className={`${OUTLINE_BUTTON} px-4 shrink-0`}
+      >
+        ลบออก
+      </button>
     </li>
   );
 }

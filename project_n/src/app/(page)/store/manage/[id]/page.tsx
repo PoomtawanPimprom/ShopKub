@@ -1,3 +1,4 @@
+import { SIDE_MENU_PAGE } from "@/app/component/styles";
 import prisma from "@/lib/prisma/db";
 import {
   LayoutDashboard,
@@ -65,9 +66,9 @@ export default async function ManageStorePage(props: {
   ];
 
   return (
-    <div className="min-h-screen  relative flex">
+    <div className={SIDE_MENU_PAGE}>
       <StoreSideBar storeId={storeId.toString()} />
-      <main className="flex-grow p-6  bg-gray-100 dark:bg-background">
+      <main className="w-full flex-1 min-w-0">
         <div className="bg-white dark:bg-black h-full  shadow-md rounded-lg p-6 mb-6">
           <div className="text-black dark:text-white  bg-white dark:bg-zinc-900 shadow-md rounded-lg p-6 mb-6">
             <h1 className="text-4xl font-semibold mb-4">

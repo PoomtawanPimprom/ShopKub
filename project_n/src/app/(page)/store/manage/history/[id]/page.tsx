@@ -1,3 +1,4 @@
+import { SIDE_MENU_PAGE } from "@/app/component/styles";
 import prisma from "@/lib/prisma/db";
 import StoreSideBar from "../../StoreSideBar";
 import { requireStoreOwnerPage } from "../../requireStoreOwnerPage";
@@ -28,9 +29,9 @@ export default async function HistorySalePage(props: {
   });
 
   return (
-    <div className="min-h-screen flex relative">
+    <div className={SIDE_MENU_PAGE}>
       <StoreSideBar storeId={storeId.toString()} />
-      <div className="w-full border p-4">
+      <div className="w-full flex-1 min-w-0">
         <div className="flex flex-col w-full border dark:border-none p-6 rounded-lg bg-white h-full  dark:bg-black dark:border-gray-600 dark:border-x gap-2">
           <div className="text-3xl font-bold">
             <p>ประวัติการขายสินค้า</p>

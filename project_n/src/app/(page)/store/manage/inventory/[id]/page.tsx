@@ -1,5 +1,6 @@
 "use client";
 
+import { SIDE_MENU_PAGE } from "@/app/component/styles";
 import { inventoryInterface } from "@/app/interface/inventoryInterface";
 import { productInterface } from "@/app/interface/productInterface";
 
@@ -96,9 +97,9 @@ const InventoryByStoreIdPage = (props: { params: Promise<{ id: number }> }) => {
     }
   };
   return (
-    <div className="min-h-screen flex relative">
+    <div className={SIDE_MENU_PAGE}>
   <StoreSideBar storeId={storeId.toString()} />
-  <div className="w-full border p-2 md:p-4">
+  <div className="w-full flex-1 min-w-0">
     <div className="flex flex-col w-full border dark:border-none p-4 md:p-6 rounded-lg bg-white h-full dark:bg-black dark:border-gray-600 dark:border-x gap-2">
       <div className="text-2xl md:text-3xl font-bold">
         <p>คลังสินค้า</p>

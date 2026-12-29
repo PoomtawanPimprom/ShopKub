@@ -1,19 +1,20 @@
+import { CARD } from "@/app/component/styles";
 import { productInterface } from "@/app/interface/productInterface";
 
 interface prop {
-  product:productInterface;
+  product: productInterface;
 }
 
-const Description =  ({ product }: prop) => {
+const Description = ({ product }: prop) => {
+  if (!product.description) return null;
+
   return (
-    <div className="flex justify-center  ">
-      <div className="flex flex-col  border p-3 w-full h-56 overflow-y-hidden   lg:w-full bg-white rounded-xl  dark:bg-zinc-800 dark:text-white dark:border-none">
-        <div className="flex mb-2 text-2xl font-semibold text-black dark:text-white">
-          <p>รายละเอียดสินค้า</p>
-        </div>
-        <div className="flex  text-gray-500 dark:text-gray-400">{product?.description}</div>
-      </div>
-    </div>
+    <section className={`${CARD} p-4 sm:p-6`}>
+      <h2 className="text-xl font-bold">รายละเอียดสินค้า</h2>
+      <p className="mt-2 max-w-3xl whitespace-pre-line break-words leading-relaxed text-gray-700 dark:text-gray-300">
+        {product.description}
+      </p>
+    </section>
   );
 };
 
