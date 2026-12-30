@@ -1,6 +1,5 @@
 "use client";
 import React, { useState } from "react";
-import { ShoppingCart } from "lucide-react";
 import {
   Drawer,
   DrawerContent,
@@ -15,6 +14,7 @@ import { formatBaht } from "@/lib/format";
 import { inventoryInterface } from "../interface/inventoryInterface";
 import { productInterface } from "../interface/productInterface";
 import { getInventoriesByProductId } from "../service/inventory/service";
+import CartIcon from "./CartIcon";
 import QuantityStepper from "./QuantityStepper";
 import VariantPicker from "./VariantPicker";
 import { OUTLINE_BUTTON, PRIMARY_BUTTON } from "./styles";
@@ -34,7 +34,7 @@ const hasSingleVariant = (inventories?: inventoryInterface[]) =>
  * a drawer to pick size, color and quantity for the others.
  */
 export default function AddToCartDrawer({ product }: AddToCartDrawerProps) {
-  const { addToCart, isAdding } = useAddToCart();
+  const { addToCart, isAdding, isAdded } = useAddToCart();
   const [isOpen, setIsOpen] = useState(false);
   const [inventory, setInventory] = useState<inventoryInterface[] | null>(null);
   const variant = useVariant(inventory ?? []);
@@ -69,9 +69,9 @@ export default function AddToCartDrawer({ product }: AddToCartDrawerProps) {
         aria-label={`ใส่ตะกร้า ${product.name}`}
         disabled={isAdding}
         onClick={handleOpen}
-        className="grid place-items-center w-11 h-11 shrink-0 rounded-full bg-primary text-white hover:bg-primary/90 transition-colors disabled:opacity-60"
+        className="grid place-items-center w-11 h-11 shrink-0 rounded-full bg-primary text-white hover:bg-primary/90 press disabled:opacity-60"
       >
-        <ShoppingCart className="w-5 h-5" />
+        <CartIcon isAdded={isAdded} />
       </button>
 
       <Drawer open={isOpen} onOpenChange={setIsOpen}>

@@ -146,7 +146,7 @@ function Profile() {
                 <MenuLeft userdata={user} checkCreatedStore={session?.user.storeId} profile={userData} />
 
                 {/* Content right */}
-                <div className="w-full flex-1 min-w-0 flex flex-col gap-6">
+                <div className="animate-appear w-full flex-1 min-w-0 flex flex-col gap-6">
                     {/* Form Section */}
                     <form onSubmit={onSubmitUpdate} className={`${CARD} space-y-4 p-4 sm:p-6`}>
                         <h1 className="text-2xl font-bold">จัดการบัญชี</h1>

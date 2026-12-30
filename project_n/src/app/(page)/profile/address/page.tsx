@@ -88,7 +88,7 @@ export default function AddressPage() {
             <div className={SIDE_MENU_PAGE}>
                 <MenuLeft checkCreatedStore={session?.user.storeId} profile={userData} />
                 {/* Content right */}
-                <div className={`${CARD} w-full flex-1 min-w-0 flex flex-col gap-4 p-4 sm:p-6`}>
+                <div className={`${CARD} animate-appear w-full flex-1 min-w-0 flex flex-col gap-4 p-4 sm:p-6`}>
 
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <h1 className="text-2xl font-bold">ที่อยู่ของฉัน</h1>

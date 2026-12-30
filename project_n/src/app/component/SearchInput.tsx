@@ -29,7 +29,7 @@ export default function SearchInput({ className }: { className?: string }) {
       role="search"
       onSubmit={handleSubmit}
       className={cn(
-        "flex items-center rounded-full border-2 bg-white focus-within:border-primary dark:border-zinc-700 dark:bg-zinc-900 dark:focus-within:border-brand",
+        "flex items-center rounded-full border-2 bg-white transition-colors focus-within:border-primary dark:border-zinc-700 dark:bg-zinc-900 dark:focus-within:border-brand",
         className
       )}
     >

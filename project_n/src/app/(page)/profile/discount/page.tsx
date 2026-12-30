@@ -38,7 +38,7 @@ export default function Voucher() {
       <div className={SIDE_MENU_PAGE}>
         {/* เมนูซ้าย */}
         <MenuLeft checkCreatedStore={session?.user.storeId} profile={userData} />
-        <div className={`${CARD} w-full flex-1 min-w-0 flex flex-col gap-4 p-4 sm:p-6`}>
+        <div className={`${CARD} animate-appear w-full flex-1 min-w-0 flex flex-col gap-4 p-4 sm:p-6`}>
  
           <h1 className="text-2xl font-bold">คูปองของคุณ</h1>
           {coupon.length === 0 ? (

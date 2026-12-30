@@ -14,13 +14,13 @@ export const SECTION_TITLE = "text-xl font-bold flex items-center gap-2";
 export const MUTED_TEXT = "text-gray-600 dark:text-gray-400";
 
 export const PRIMARY_BUTTON =
-  "inline-flex items-center justify-center gap-2 min-h-[44px] rounded-lg bg-primary text-white font-semibold hover:bg-primary/90 transition-colors disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex items-center justify-center gap-2 min-h-[44px] rounded-lg bg-primary text-white font-semibold hover:bg-primary/90 press disabled:cursor-not-allowed disabled:opacity-60";
 
 export const OUTLINE_BUTTON =
-  "inline-flex items-center justify-center gap-2 min-h-[44px] rounded-lg border border-gray-300 bg-white font-semibold hover:border-primary hover:text-brand transition-colors dark:border-zinc-600 dark:bg-transparent dark:hover:border-brand disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex items-center justify-center gap-2 min-h-[44px] rounded-lg border border-gray-300 bg-white font-semibold hover:border-primary hover:text-brand press dark:border-zinc-600 dark:bg-transparent dark:hover:border-brand disabled:cursor-not-allowed disabled:opacity-60";
 
 export const DANGER_BUTTON =
-  "inline-flex items-center justify-center gap-2 min-h-[44px] rounded-lg bg-red-700 text-white font-semibold hover:bg-red-800 transition-colors disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex items-center justify-center gap-2 min-h-[44px] rounded-lg bg-red-700 text-white font-semibold hover:bg-red-800 press disabled:cursor-not-allowed disabled:opacity-60";
 
 export const FIELD_LABEL = "block mb-1.5 font-medium";
 

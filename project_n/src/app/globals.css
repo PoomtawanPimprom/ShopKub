@@ -34,6 +34,14 @@
     --ring: 142.1 76.2% 36.3%;
     --radius: 0.5rem;
 
+    /* จังหวะ motion ของทั้งเว็บ tailwind.config.ts อ่านค่าจากตรงนี้ */
+    --motion-fast: 150ms; /* hover, กดปุ่ม, การปิด */
+    --motion-base: 200ms; /* เปิด dialog, toast, เปลี่ยนรูป */
+    --motion-slow: 300ms; /* เนื้อหาหน้าและ drawer */
+    --motion-stagger: 30ms; /* ระยะห่างระหว่างการ์ดแต่ละใบ */
+    --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-exit: cubic-bezier(0.7, 0, 0.84, 0);
+
     /* คงสี chart เดิมไว้ */
     --chart-1: 12 76% 61%;
     --chart-2: 173 58% 39%;
@@ -89,9 +97,51 @@
     outline: 3px solid hsl(var(--brand));
     outline-offset: 2px;
   }
+  /* Radix menus, dialogs and toasts animate on data-state. */
+  [data-state="open"] {
+    animation-timing-function: var(--ease-enter);
+  }
+  [data-state="closed"] {
+    animation-timing-function: var(--ease-exit);
+  }
+  /* The drawer library (vaul) takes half a second by itself. */
+  [data-vaul-drawer],
+  [data-vaul-overlay] {
+    animation-duration: var(--motion-slow) !important;
+  }
   @media (prefers-reduced-motion: reduce) {
-    * {
+    :root {
+      --motion-fast: 0.01ms;
+      --motion-base: 0.01ms;
+      --motion-slow: 0.01ms;
+      --motion-stagger: 0ms;
+    }
+    *,
+    ::before,
+    ::after {
       transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+      animation-delay: 0s !important;
+    }
+    /* Loading still has to look alive, so it fades instead of turning. */
+    .animate-spin,
+    .animate-pulse {
+      animation: pulse 2s ease-in-out infinite !important;
+    }
+  }
+}
+
+@layer components {
+  /* Buttons: colors fade on hover, and the button gives a little when pressed. */
+  .press {
+    transition-property: color, background-color, border-color, opacity,
+      transform;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--ease-enter);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .press:active:not(:disabled) {
+      @apply scale-[0.97];
     }
   }
 }

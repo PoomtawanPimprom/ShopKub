@@ -42,7 +42,7 @@ const ProductByIdPage = async (props: {
 
   return (
     <div className={PAGE_BACKGROUND}>
-      <div className={`${PAGE_WIDTH} py-4 sm:py-6 grid gap-4 sm:gap-6`}>
+      <div className={`${PAGE_WIDTH} animate-appear py-4 sm:py-6 grid gap-4 sm:gap-6`}>
         <div className="grid lg:grid-cols-2 gap-4 sm:gap-6 items-start">
           <ProductImage product={product} />
           <div className="grid gap-4 sm:gap-6 min-w-0">

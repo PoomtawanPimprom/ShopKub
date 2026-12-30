@@ -10,10 +10,12 @@ interface prop {
 }
 
 const ARROW_BUTTON =
-  "absolute top-1/2 -translate-y-1/2 grid place-items-center w-11 h-11 rounded-full bg-white/90 text-gray-900 shadow hover:bg-white";
+  "absolute top-1/2 -translate-y-1/2 grid place-items-center w-11 h-11 rounded-full bg-white/90 text-gray-900 shadow hover:bg-white press";
 
 export default function ProductImage({ product }: prop) {
   const [currentImage, setCurrentImage] = useState(0);
+  // Stays underneath while the next image fades in.
+  const [previousImage, setPreviousImage] = useState<number | null>(null);
 
   const images = Object.values(product.image ?? {}).filter(
     (img): img is string => typeof img === "string" && img.length > 0
@@ -27,17 +29,37 @@ export default function ProductImage({ product }: prop) {
     );
   }
 
+  const show = (index: number) => {
+    if (index === currentImage) return;
+    setPreviousImage(currentImage);
+    setCurrentImage(index);
+  };
+
   const move = (step: number) =>
-    setCurrentImage((currentImage + step + images.length) % images.length);
+    show((currentImage + step + images.length) % images.length);
 
   return (
     <div className="min-w-0">
       <div className="relative w-full aspect-[4/3] lg:aspect-[1.08] overflow-hidden rounded-xl bg-gray-200 dark:bg-zinc-800">
+        {previousImage !== null && (
+          <Image
+            key={previousImage}
+            src={images[previousImage]}
+            alt=""
+            fill
+            className="object-cover"
+            sizes="(max-width: 1024px) 100vw, 600px"
+          />
+        )}
         <Image
+          key={currentImage}
           src={images[currentImage]}
           alt={`${product.name} รูปที่ ${currentImage + 1}`}
           fill
-          className="object-cover"
+          className={cn(
+            "object-cover",
+            previousImage !== null && "animate-fade"
+          )}
           sizes="(max-width: 1024px) 100vw, 600px"
           priority
         />
@@ -69,11 +91,11 @@ export default function ProductImage({ product }: prop) {
             <button
               key={img}
               type="button"
-              onClick={() => setCurrentImage(index)}
+              onClick={() => show(index)}
               aria-label={`ดูรูปที่ ${index + 1}`}
               aria-pressed={index === currentImage}
               className={cn(
-                "relative w-14 h-14 sm:w-20 sm:h-20 rounded-lg overflow-hidden ring-1 ring-gray-300 hover:ring-primary dark:ring-zinc-600",
+                "relative w-14 h-14 sm:w-20 sm:h-20 rounded-lg overflow-hidden ring-1 ring-gray-300 hover:ring-primary dark:ring-zinc-600 transition-shadow",
                 index === currentImage &&
                   "ring-2 ring-primary dark:ring-brand"
               )}

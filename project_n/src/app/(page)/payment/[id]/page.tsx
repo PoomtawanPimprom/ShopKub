@@ -52,7 +52,7 @@ export default async function PaymentPage(props: {
 
   return (
     <div className={PAGE_BACKGROUND}>
-      <div className={`${PAGE_WIDTH} py-4 sm:py-8`}>
+      <div className={`${PAGE_WIDTH} animate-appear py-4 sm:py-8`}>
         <h1 className="text-2xl sm:text-3xl font-bold">ชำระเงิน</h1>
         <div className="grid lg:grid-cols-5 gap-4 sm:gap-6 mt-4 items-start">
           <div className="lg:col-span-3 min-w-0 grid gap-4">

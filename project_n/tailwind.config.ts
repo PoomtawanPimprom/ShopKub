@@ -60,6 +60,29 @@ const config: Config = {
   				'5': 'hsl(var(--chart-5))'
   			}
   		},
+  		// Every animation uses these; the values are in src/app/globals.css.
+  		transitionDuration: {
+  			DEFAULT: 'var(--motion-fast)',
+  			fast: 'var(--motion-fast)',
+  			base: 'var(--motion-base)',
+  			slow: 'var(--motion-slow)'
+  		},
+  		transitionTimingFunction: {
+  			DEFAULT: 'var(--ease-enter)',
+  			enter: 'var(--ease-enter)',
+  			exit: 'var(--ease-exit)'
+  		},
+  		keyframes: {
+  			appear: { from: { opacity: '0', transform: 'translateY(8px)' } },
+  			fade: { from: { opacity: '0' } },
+  			pop: { from: { transform: 'scale(0.6)' } }
+  		},
+  		// `backwards` only: a transform that stays would move the fixed dialogs inside.
+  		animation: {
+  			appear: 'appear var(--motion-slow) var(--ease-enter) backwards',
+  			fade: 'fade var(--motion-base) var(--ease-enter) backwards',
+  			pop: 'pop var(--motion-base) var(--ease-enter)'
+  		},
   		borderRadius: {
   			lg: 'var(--radius)',
   			md: 'calc(var(--radius) - 2px)',

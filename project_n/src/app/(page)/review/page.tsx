@@ -29,7 +29,7 @@ export default async function ReviewPage({
 
   return (
     <div className={PAGE_BACKGROUND}>
-      <div className="mx-auto grid w-full max-w-3xl gap-4 px-4 py-4 sm:gap-6 sm:py-8">
+      <div className="mx-auto grid w-full max-w-3xl animate-appear gap-4 px-4 py-4 sm:gap-6 sm:py-8">
         <CreateReview product={product} />
         <ShowComment reviewByProductId={allReviewsByProductId} />
       </div>

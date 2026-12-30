@@ -80,7 +80,7 @@ export default function MyPurchase() {
           profile={userData}
         />
 
-        <div className={`${CARD} w-full flex-1 min-w-0 p-4 sm:p-6`}>
+        <div className={`${CARD} animate-appear w-full flex-1 min-w-0 p-4 sm:p-6`}>
           <h1 className="text-2xl sm:text-3xl font-bold">คำสั่งซื้อสินค้า</h1>
           <div
             role="group"
@@ -94,7 +94,7 @@ export default function MyPurchase() {
                 aria-pressed={activeTab === id}
                 onClick={() => setActiveTab(id)}
                 className={cn(
-                  "flex-1 sm:flex-none min-h-[48px] sm:px-5 border-b-[3px] font-semibold whitespace-nowrap focus-visible:-outline-offset-2",
+                  "flex-1 sm:flex-none min-h-[48px] sm:px-5 border-b-[3px] font-semibold whitespace-nowrap transition-colors focus-visible:-outline-offset-2",
                   activeTab === id
                     ? "border-brand text-brand"
                     : "border-transparent text-gray-600 hover:text-foreground dark:text-gray-400"
@@ -106,7 +106,7 @@ export default function MyPurchase() {
             ))}
           </div>
 
-          <div className="mt-4">
+          <div key={activeTab} className="mt-4 animate-fade">
             {hasFailed ? (
               <div className="py-12 text-center">
                 <p className="text-lg">โหลดคำสั่งซื้อไม่สำเร็จ</p>

@@ -130,7 +130,7 @@ export default async function Home(props: {
             </div>
 
             {products.length > 0 ? (
-              <ProductGrid products={products} />
+              <ProductGrid key={`${sort.value} ${search}`} products={products} />
             ) : search ? (
               <div className="py-12 text-center">
                 <p className="text-xl font-semibold break-words">
