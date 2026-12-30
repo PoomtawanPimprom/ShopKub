@@ -26,11 +26,14 @@ const MENU_ITEM = "min-h-[44px] text-base cursor-pointer";
 
 /** Cart link; pointing at it with a mouse also shows what is in the cart. */
 function CartLink() {
-  const { item, itemCount } = useCart();
+  const { item, itemCount, isLoaded } = useCart();
   const [isOpen, setIsOpen] = useState(false);
   const pieces = item.reduce((total, cart) => total + cart.quantity, 0);
-  // The number moves when the cart changes, not every time the navbar loads.
-  const [firstPieces] = useState(pieces);
+  // The number moves when the cart changes, not when it is first loaded.
+  const [shown, setShown] = useState({ pieces, isLoaded, hasChanged: false });
+  if (shown.pieces !== pieces || shown.isLoaded !== isLoaded) {
+    setShown({ pieces, isLoaded, hasChanged: shown.isLoaded });
+  }
 
   return (
     <div
@@ -53,7 +56,7 @@ function CartLink() {
                 key={pieces}
                 className={cn(
                   "absolute -top-0.5 right-0 min-w-[20px] h-5 px-1 rounded-full bg-red-600 text-white text-xs font-semibold leading-5 text-center",
-                  pieces !== firstPieces && "animate-pop"
+                  shown.hasChanged && "animate-pop"
                 )}
               >
                 {itemCount}
