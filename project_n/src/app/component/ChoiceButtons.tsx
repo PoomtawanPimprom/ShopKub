@@ -25,7 +25,7 @@ export default function ChoiceButtons<T extends string>({
             aria-pressed={isSelected}
             onClick={() => onChange(option.value)}
             className={cn(
-              "min-h-[44px] rounded-full border px-4 font-medium",
+              "min-h-[44px] rounded-full border px-4 font-medium press",
               isSelected
                 ? "border-primary bg-primary text-white"
                 : "bg-white hover:bg-gray-100 dark:border-zinc-600 dark:bg-zinc-800 dark:hover:bg-zinc-700"

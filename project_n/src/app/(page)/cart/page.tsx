@@ -196,7 +196,7 @@ function CartContent({ session }: { session: Session }) {
 
   return (
     <div className={PAGE_BACKGROUND}>
-      <div className={`${PAGE_WIDTH} py-4 sm:py-8`}>
+      <div className={`${PAGE_WIDTH} animate-appear py-4 sm:py-8`}>
         <h1 className="text-2xl sm:text-3xl font-bold">ตะกร้าสินค้า</h1>
 
         {items.length === 0 ? (

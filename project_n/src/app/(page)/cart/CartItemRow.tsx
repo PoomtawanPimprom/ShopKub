@@ -89,7 +89,7 @@ export default function CartItemRow({
             type="button"
             aria-label={`ลบ ${product?.name}`}
             onClick={onDelete}
-            className="grid place-items-center w-11 h-11 rounded-lg text-gray-500 hover:text-red-600 hover:bg-red-50 dark:text-gray-400 dark:hover:text-red-400 dark:hover:bg-zinc-700"
+            className="grid place-items-center w-11 h-11 rounded-lg text-gray-500 hover:text-red-600 hover:bg-red-50 dark:text-gray-400 dark:hover:text-red-400 dark:hover:bg-zinc-700 press"
           >
             <Trash2 className="w-5 h-5" />
           </button>

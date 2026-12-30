@@ -1,8 +1,9 @@
 "use client";
 
-import { Flag, ShoppingCart } from "lucide-react";
+import { Flag } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useState } from "react";
+import CartIcon from "@/app/component/CartIcon";
 import QuantityStepper from "@/app/component/QuantityStepper";
 import VariantPicker from "@/app/component/VariantPicker";
 import { CARD, PRIMARY_BUTTON } from "@/app/component/styles";
@@ -26,7 +27,7 @@ export default function SelectToCart({
   productId,
 }: SelectProp) {
   const { data: session } = useSession();
-  const { addToCart, isAdding } = useAddToCart();
+  const { addToCart, isAdding, isAdded } = useAddToCart();
   const variant = useVariant(inventory);
   const [openReportModal, setOpenReportModal] = useState(false);
 
@@ -77,7 +78,7 @@ export default function SelectToCart({
           disabled={variant.isSoldOut || isAdding}
           className={`${PRIMARY_BUTTON} min-h-[48px] w-full sm:w-auto sm:flex-1 text-lg`}
         >
-          <ShoppingCart aria-hidden="true" className="w-5 h-5" />
+          <CartIcon isAdded={isAdded} />
           {variant.isSoldOut ? "ของหมด" : "เพิ่มลงตะกร้า"}
         </button>
       </div>

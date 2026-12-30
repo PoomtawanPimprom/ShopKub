@@ -14,7 +14,7 @@ export interface Banner {
 }
 
 const ARROW_BUTTON =
-  "hidden sm:grid place-items-center absolute top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/90 text-gray-900 hover:bg-white";
+  "hidden sm:grid place-items-center absolute top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/90 text-gray-900 hover:bg-white press";
 
 export default function ShowBanner({ banners }: { banners: Banner[] }) {
   const [current, setCurrent] = useState(0);
@@ -30,27 +30,32 @@ export default function ShowBanner({ banners }: { banners: Banner[] }) {
     >
       <div
         aria-live="polite"
-        className="col-span-3 sm:col-span-1 flex flex-col items-start justify-center pl-5 pr-3 sm:pl-20 pb-8 sm:pb-6"
+        className="col-span-3 sm:col-span-1 flex flex-col justify-center pl-5 pr-3 sm:pl-20 pb-8 sm:pb-6"
       >
-        <h2 className="text-2xl sm:text-4xl font-bold leading-snug">
-          {banner.title}
-        </h2>
-        <p className="mt-1 text-base sm:text-xl leading-snug">
-          {banner.description}
-        </p>
-        <Link
-          href={banner.href}
-          className="mt-3 sm:mt-5 inline-flex items-center min-h-[44px] px-4 sm:px-6 rounded-lg bg-white text-primary font-semibold hover:bg-gray-100"
+        <div
+          key={banner.title}
+          className="flex flex-col items-start animate-fade"
         >
-          {banner.linkLabel}
-        </Link>
+          <h2 className="text-2xl sm:text-4xl font-bold leading-snug">
+            {banner.title}
+          </h2>
+          <p className="mt-1 text-base sm:text-xl leading-snug">
+            {banner.description}
+          </p>
+          <Link
+            href={banner.href}
+            className="mt-3 sm:mt-5 inline-flex items-center min-h-[44px] px-4 sm:px-6 rounded-lg bg-white text-primary font-semibold hover:bg-gray-100 press"
+          >
+            {banner.linkLabel}
+          </Link>
+        </div>
       </div>
       {banner.image && (
         <img
           key={banner.image}
           src={banner.image}
           alt=""
-          className="col-span-2 sm:col-span-1 w-full h-full min-h-0 object-cover"
+          className="col-span-2 sm:col-span-1 w-full h-full min-h-0 object-cover animate-fade"
         />
       )}
 
@@ -83,7 +88,7 @@ export default function ShowBanner({ banners }: { banners: Banner[] }) {
           >
             <span
               className={cn(
-                "w-3 h-3 rounded-full",
+                "w-3 h-3 rounded-full transition-colors",
                 index === current ? "bg-white" : "bg-white/50"
               )}
             />

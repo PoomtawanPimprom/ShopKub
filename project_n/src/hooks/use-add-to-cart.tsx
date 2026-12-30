@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { ToastAction } from "@/app/components/ui/toast";
@@ -7,6 +7,9 @@ import { useCart } from "@/app/context/cartContext";
 import { createCart } from "@/app/service/cart/service";
 import { getErrorMessage } from "@/app/component/formErrors";
 import { useToast } from "./use-toast";
+
+/** How long the button shows a check mark after a product is added. */
+const ADDED_MARK_MS = 1500;
 
 interface CartSelection {
   productId: number;
@@ -22,6 +25,16 @@ export function useAddToCart() {
   const { fetchCartAll } = useCart();
   const { toast } = useToast();
   const [isAdding, setIsAdding] = useState(false);
+  // Counts up, so that adding again shows the check mark for the full time.
+  const [addedCount, setAddedCount] = useState(0);
+  const [isAdded, setIsAdded] = useState(false);
+
+  useEffect(() => {
+    if (addedCount === 0) return;
+    setIsAdded(true);
+    const timer = setTimeout(() => setIsAdded(false), ADDED_MARK_MS);
+    return () => clearTimeout(timer);
+  }, [addedCount]);
 
   /** Resolves to true when the product is in the cart. */
   const addToCart = async (selection: CartSelection): Promise<boolean> => {
@@ -33,6 +46,7 @@ export function useAddToCart() {
     try {
       await createCart({ userId: Number(session.user.id), ...selection });
       await fetchCartAll();
+      setAddedCount((count) => count + 1);
       toast({
         description: `ใส่ตะกร้าแล้ว ${selection.quantity} ชิ้น`,
         action: (
@@ -58,5 +72,5 @@ export function useAddToCart() {
     }
   };
 
-  return { addToCart, isAdding };
+  return { addToCart, isAdding, isAdded };
 }

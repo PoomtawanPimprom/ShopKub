@@ -42,7 +42,7 @@ export default async function favoriteByUserIdPage() {
 
   return (
     <div className={PAGE_BACKGROUND}>
-      <div className={`${PAGE_WIDTH} py-4 sm:py-8`}>
+      <div className={`${PAGE_WIDTH} animate-appear py-4 sm:py-8`}>
         <h1 className="text-2xl font-bold sm:text-3xl">สินค้าที่ชอบ</h1>
         {favoriteData.length === 0 ? (
           <div className="grid justify-items-center gap-4 py-16 text-center">

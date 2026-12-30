@@ -22,7 +22,7 @@ export default function AuthPage({
         <LogoMark className="h-48 w-48" />
         <p className="max-w-md text-center text-2xl font-semibold">{welcome}</p>
       </div>
-      <div className="mx-auto w-full max-w-md px-4 py-8 sm:px-6 lg:self-center">
+      <div className="mx-auto w-full max-w-md animate-appear px-4 py-8 sm:px-6 lg:self-center">
         <Link
           href="/"
           aria-label="ShopKub หน้าแรก"

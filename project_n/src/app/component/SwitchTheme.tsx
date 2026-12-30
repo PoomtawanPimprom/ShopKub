@@ -20,7 +20,7 @@ export default function SwitchTheme({ className }: { className?: string }) {
       title={LABEL}
       onClick={switchTheme}
       className={cn(
-        "grid place-items-center w-11 h-11 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800",
+        "grid place-items-center w-11 h-11 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 press",
         className
       )}
     >

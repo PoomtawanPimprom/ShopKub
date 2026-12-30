@@ -15,12 +15,14 @@ const ProductCard = ({ product }: prop) => {
         className="group flex flex-col flex-1 focus-visible:-outline-offset-2"
       >
         {product.image?.image1 ? (
-          <img
-            src={product.image.image1}
-            alt=""
-            loading="lazy"
-            className="w-full aspect-square sm:aspect-auto sm:h-64 object-cover"
-          />
+          <span className="block w-full aspect-square sm:aspect-auto sm:h-64 overflow-hidden">
+            <img
+              src={product.image.image1}
+              alt=""
+              loading="lazy"
+              className="w-full h-full object-cover transition-transform duration-slow motion-safe:group-hover:scale-105"
+            />
+          </span>
         ) : (
           <span className="w-full aspect-square sm:aspect-auto sm:h-64 bg-gray-200 dark:bg-zinc-700" />
         )}

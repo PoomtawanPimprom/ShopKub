@@ -28,6 +28,9 @@ const MENU_ITEM = "min-h-[44px] text-base cursor-pointer";
 function CartLink() {
   const { item, itemCount } = useCart();
   const [isOpen, setIsOpen] = useState(false);
+  const pieces = item.reduce((total, cart) => total + cart.quantity, 0);
+  // The number moves when the cart changes, not every time the navbar loads.
+  const [firstPieces] = useState(pieces);
 
   return (
     <div
@@ -42,11 +45,17 @@ function CartLink() {
             // The menu follows the mouse; a press only opens the cart page.
             onPointerDown={(e) => e.preventDefault()}
             onKeyDown={(e) => e.key === "Enter" && e.stopPropagation()}
-            className="relative grid place-items-center w-11 h-11 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800"
+            className="relative grid place-items-center w-11 h-11 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 press"
           >
             <ShoppingCart className="w-6 h-6" />
             {itemCount > 0 && (
-              <span className="absolute -top-0.5 right-0 min-w-[20px] h-5 px-1 rounded-full bg-red-600 text-white text-xs font-semibold leading-5 text-center">
+              <span
+                key={pieces}
+                className={cn(
+                  "absolute -top-0.5 right-0 min-w-[20px] h-5 px-1 rounded-full bg-red-600 text-white text-xs font-semibold leading-5 text-center",
+                  pieces !== firstPieces && "animate-pop"
+                )}
+              >
                 {itemCount}
               </span>
             )}
@@ -140,7 +149,7 @@ function AccountMenu() {
         <button
           type="button"
           aria-label={name ? `บัญชีของ ${name}` : "บัญชี"}
-          className="flex items-center justify-center gap-2 min-w-[44px] min-h-[44px] md:pl-1.5 md:pr-4 rounded-full md:bg-zinc-100 hover:bg-zinc-200 dark:md:bg-zinc-800 dark:hover:bg-zinc-700"
+          className="flex items-center justify-center gap-2 min-w-[44px] min-h-[44px] md:pl-1.5 md:pr-4 rounded-full md:bg-zinc-100 hover:bg-zinc-200 dark:md:bg-zinc-800 dark:hover:bg-zinc-700 press"
         >
           <Avatar src={user?.profile} />
           <span className="hidden md:block max-w-[10rem] truncate font-semibold">

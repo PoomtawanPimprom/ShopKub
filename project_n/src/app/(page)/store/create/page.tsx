@@ -108,7 +108,7 @@ export default function CreateStorePage() {
   return (
     <div className={PAGE_BACKGROUND}>
       <div className="mx-auto w-full max-w-2xl px-4 py-4 sm:py-8">
-        <div className={`${CARD} p-4 sm:p-6`}>
+        <div className={`${CARD} animate-appear p-4 sm:p-6`}>
           <h1 className="text-2xl font-bold sm:text-3xl">สร้างร้านค้า</h1>
           <p className="mt-1 text-gray-600 dark:text-gray-400">
             สร้างเสร็จแล้วต้องเข้าสู่ระบบใหม่หนึ่งครั้ง

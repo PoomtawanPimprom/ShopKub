@@ -37,7 +37,7 @@ function OptionButtons({
               disabled={!isSelected && !hasStock(option)}
               onClick={() => onSelect(isSelected ? "" : option)}
               className={cn(
-                "min-h-[44px] min-w-0 px-1 rounded-xl border font-medium break-words",
+                "min-h-[44px] min-w-0 px-1 rounded-xl border font-medium break-words press",
                 "disabled:line-through disabled:text-gray-500 disabled:cursor-not-allowed",
                 isSelected
                   ? "bg-primary border-primary text-white"

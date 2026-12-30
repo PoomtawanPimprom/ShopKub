@@ -11,7 +11,7 @@ interface QuantityStepperProps {
 }
 
 const BUTTON =
-  "grid place-items-center w-11 h-11 hover:bg-gray-100 dark:hover:bg-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent";
+  "grid place-items-center w-11 h-11 hover:bg-gray-100 dark:hover:bg-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent transition-colors";
 
 /** Picks a quantity from 1 up to `max`. */
 export default function QuantityStepper({

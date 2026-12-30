@@ -53,7 +53,7 @@ export default function SideMenu({ label, items, children }: SideMenuProps) {
             href={href}
             aria-current={isCurrent ? "page" : undefined}
             className={cn(
-              "flex items-center gap-3 min-h-[44px] px-4 rounded-full border whitespace-nowrap font-medium lg:rounded-lg lg:border-0 lg:px-3 focus-visible:-outline-offset-2",
+              "flex items-center gap-3 min-h-[44px] px-4 rounded-full border whitespace-nowrap font-medium lg:rounded-lg lg:border-0 lg:px-3 transition-colors focus-visible:-outline-offset-2",
               isCurrent
                 ? "bg-primary border-primary text-white"
                 : "bg-white hover:bg-gray-100 dark:bg-zinc-800 dark:border-zinc-700 dark:hover:bg-zinc-700",

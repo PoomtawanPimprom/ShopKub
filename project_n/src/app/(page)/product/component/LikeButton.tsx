@@ -22,6 +22,7 @@ export default function LikeButtonProductPage(prop: propInterface) {
   const [favoriteData, setFavoriteData] = useState<favoriteInterface | null>(
     null
   );
+  const [hasClicked, setHasClicked] = useState(false);
   const { toast } = useToast();
   const { data: session } = useSession();
 
@@ -52,6 +53,7 @@ export default function LikeButtonProductPage(prop: propInterface) {
 
     if (isFavorite === null) return;
 
+    setHasClicked(true);
     setIsFavorite(!isFavorite);
 
     if (isFavorite) {
@@ -72,11 +74,17 @@ export default function LikeButtonProductPage(prop: propInterface) {
       aria-pressed={!!isFavorite}
       onClick={handleOnClick}
       className={cn(
-        "grid place-items-center w-12 h-12 shrink-0 rounded-lg border border-gray-300 hover:border-red-500 dark:border-zinc-600 dark:hover:border-red-400",
+        "grid place-items-center w-12 h-12 shrink-0 rounded-lg border border-gray-300 hover:border-red-500 dark:border-zinc-600 dark:hover:border-red-400 press",
         isFavorite && "text-red-600 dark:text-red-400"
       )}
     >
-      <Heart className={cn("w-6 h-6", isFavorite && "fill-current")} />
+      <Heart
+        className={cn(
+          "w-6 h-6",
+          isFavorite && "fill-current",
+          isFavorite && hasClicked && "animate-pop"
+        )}
+      />
     </button>
   );
 }

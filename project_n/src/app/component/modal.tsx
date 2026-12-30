@@ -22,16 +22,20 @@ const Modal: React.FC<ModalProps> = ({ open, onClose, children }) => {
   return (
     <div
       onClick={onClose}
-      className={`fixed z-50 inset-0 flex justify-center items-center p-4 transition-colors ${
-        open ? "visible bg-black/40" : "invisible"
+      className={`fixed z-50 inset-0 flex justify-center items-center p-4 bg-black/40 transition-[opacity,visibility] ${
+        open
+          ? "visible opacity-100 duration-base [@starting-style]:opacity-0"
+          : "invisible opacity-0 pointer-events-none ease-exit"
       }`}
     >
       <div
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
-        className={`relative max-w-full max-h-full overflow-y-auto bg-background rounded-xl shadow p-6 transition-all ${
-          open ? "scale-100 opacity-100" : "scale-125 opacity-0"
+        className={`relative max-w-full max-h-full overflow-y-auto bg-background rounded-xl shadow p-6 transition-transform ${
+          open
+            ? "scale-100 duration-base [@starting-style]:scale-95"
+            : "scale-95 ease-exit"
         }`}
       >
         <button

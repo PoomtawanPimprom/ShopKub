@@ -19,7 +19,7 @@ export default function StorePage({
   return (
     <div className={SIDE_MENU_PAGE}>
       <StoreSideBar storeId={storeId.toString()} />
-      <div className={`${CARD} w-full min-w-0 flex-1 p-4 sm:p-6`}>
+      <div className={`${CARD} animate-appear w-full min-w-0 flex-1 p-4 sm:p-6`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-bold sm:text-3xl">{title}</h1>
           {action}

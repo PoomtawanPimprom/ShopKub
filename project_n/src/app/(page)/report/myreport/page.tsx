@@ -24,7 +24,7 @@ export default async function MyReportPage() {
 
   return (
     <div className={PAGE_BACKGROUND}>
-      <div className={`${PAGE_WIDTH} py-4 sm:py-8`}>
+      <div className={`${PAGE_WIDTH} animate-appear py-4 sm:py-8`}>
         <div className={`${CARD} p-4 sm:p-6`}>
           <h1 className="text-2xl font-bold sm:text-3xl">การรายงานของฉัน</h1>
           <ReportList reports={reportDataByUserID} />

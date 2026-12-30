@@ -17,7 +17,7 @@ export default async function StorePage(props: {
 
   return (
     <div className={PAGE_BACKGROUND}>
-      <div className={`${PAGE_WIDTH} grid gap-6 py-4 sm:gap-8 sm:py-8`}>
+      <div className={`${PAGE_WIDTH} animate-appear grid gap-6 py-4 sm:gap-8 sm:py-8`}>
         <StoreHeader store={store} />
         <ShowProduct storeId={storeId} />
       </div>

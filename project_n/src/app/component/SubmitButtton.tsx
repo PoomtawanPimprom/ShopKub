@@ -22,7 +22,7 @@ export default function SubmitButtton({
       className={cn(
         `${
           disabled ?? "bg-primary/50"
-        } rounded-xl bg-primary py-2 px-6 font-bold text-white transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed`,
+        } rounded-xl bg-primary py-2 px-6 font-bold text-white press disabled:opacity-50 disabled:cursor-not-allowed`,
         classnameButton
       )}
     >
